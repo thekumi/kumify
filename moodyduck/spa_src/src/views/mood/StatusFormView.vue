@@ -192,7 +192,7 @@ import MediaGallery from '@/components/MediaGallery.vue'
 import { getStatus, uploadAttachment, deleteAttachment } from '@/api/mood'
 import { useKeystoreStore } from '@/stores/keystore'
 import { createOrQueue, updateOrQueue } from '@/lib/offlineMutation'
-import { dbGet, dbGetAll } from '@/lib/db'
+import { dbGet, dbGetAll, dbPut } from '@/lib/db'
 
 const ks = useKeystoreStore()
 const route = useRoute()
@@ -323,7 +323,12 @@ watch(() => ks.dataKey, (key) => { if (key) applyDecryption() })
 async function uploadPending(statusId) {
   for (const pf of pendingFiles.value) {
     try {
-      await uploadAttachment(statusId, pf.file, ks.dataKey, pf.private)
+      const attachment = await uploadAttachment(statusId, pf.file, ks.dataKey, pf.private)
+      const record = await dbGet('statuses', Number(statusId))
+      if (record) {
+        record.attachments = [...(record.attachments ?? []), attachment]
+        await dbPut('statuses', record)
+      }
     } catch (e) {
       console.warn('[form] attachment upload failed:', pf.file.name, e)
     }

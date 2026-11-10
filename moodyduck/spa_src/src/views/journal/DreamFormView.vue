@@ -146,7 +146,7 @@ import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import MediaGallery from '@/components/MediaGallery.vue'
 import { getDream, getThemes, uploadDreamAttachment, deleteDreamAttachment } from '@/api/dreams'
-import { dbGet, dbGetAll } from '@/lib/db'
+import { dbGet, dbGetAll, dbPut } from '@/lib/db'
 import { useKeystoreStore } from '@/stores/keystore'
 import { createOrQueue, saveEncryptedOrQueue } from '@/lib/offlineMutation'
 
@@ -205,7 +205,12 @@ async function removeExistingAttachment(attachmentId) {
 async function uploadPending(dreamId) {
   for (const pf of pendingFiles.value) {
     try {
-      await uploadDreamAttachment(dreamId, pf.file, ks.dataKey, pf.private)
+      const attachment = await uploadDreamAttachment(dreamId, pf.file, ks.dataKey, pf.private)
+      const record = await dbGet('dreams', Number(dreamId))
+      if (record) {
+        record.attachments = [...(record.attachments ?? []), attachment]
+        await dbPut('dreams', record)
+      }
     } catch (e) {
       console.warn('[dream form] attachment upload failed:', pf.file.name, e)
     }
