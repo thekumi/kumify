@@ -24,8 +24,8 @@
                  class="bg-white rounded-2xl border border-red-100 shadow-sm overflow-hidden">
                 <p class="text-xs font-semibold text-red-500 uppercase tracking-wider px-4 pt-3 pb-1">Emergency contacts</p>
                 <ul class="divide-y divide-stone-50">
-                    <li v-for="p in emergency" :key="p.id">
-                        <RouterLink :to="`/people/${p.id}/edit`" class="flex items-center gap-3 px-4 py-3.5 hover:bg-stone-50 transition-colors">
+                    <li v-for="p in emergency" :key="p.id" class="flex items-center">
+                        <RouterLink :to="`/people/${p.id}/edit`" class="flex items-center gap-3 px-4 py-3.5 hover:bg-stone-50 transition-colors flex-1 min-w-0">
                         <div class="w-9 h-9 rounded-full bg-red-100 flex items-center justify-center shrink-0">
                             <i class="ph ph-first-aid text-red-500 text-lg"></i>
                         </div>
@@ -33,16 +33,28 @@
                             <p class="text-sm font-semibold text-stone-800 truncate">{{ p.name }}</p>
                             <p class="text-xs text-stone-400 truncate">{{ [p.relationship, firstOf(p.phones, p.phone)].filter(Boolean).join(' · ') }}</p>
                         </div>
-                        <i class="ph ph-caret-right text-stone-300 shrink-0"></i>
                         </RouterLink>
+                        <template v-if="isAndroid && firstOf(p.phones, p.phone)">
+                            <button type="button"
+                                    @click="dialPhone(firstOf(p.phones, p.phone))"
+                                    class="p-2.5 rounded-full bg-green-50 text-green-600 active:bg-green-100 mr-1">
+                                <i class="ph ph-phone text-lg"></i>
+                            </button>
+                            <button type="button"
+                                    @click="openSms(firstOf(p.phones, p.phone))"
+                                    class="p-2.5 rounded-full bg-sky-50 text-sky-600 active:bg-sky-100 mr-3">
+                                <i class="ph ph-chat-circle-text text-lg"></i>
+                            </button>
+                        </template>
+                        <i v-else class="ph ph-caret-right text-stone-300 shrink-0 mr-4"></i>
                     </li>
                 </ul>
             </div>
             <!-- All people -->
             <div class="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
                 <ul class="divide-y divide-stone-50">
-                    <li v-for="p in others" :key="p.id">
-                        <RouterLink :to="`/people/${p.id}/edit`" class="flex items-center gap-3 px-4 py-3.5 hover:bg-stone-50 transition-colors">
+                    <li v-for="p in others" :key="p.id" class="flex items-center">
+                        <RouterLink :to="`/people/${p.id}/edit`" class="flex items-center gap-3 px-4 py-3.5 hover:bg-stone-50 transition-colors flex-1 min-w-0">
                         <div class="w-9 h-9 rounded-full bg-violet-100 flex items-center justify-center shrink-0">
                             <span class="text-sm font-semibold text-violet-600">{{ p.name.charAt(0).toUpperCase() }}</span>
                         </div>
@@ -50,8 +62,20 @@
                             <p class="text-sm font-semibold text-stone-800 truncate">{{ p.name }}<span v-if="p.nickname" class="font-normal text-stone-400"> ({{ p.nickname }})</span></p>
                             <p class="text-xs text-stone-400 truncate">{{ [p.relationship, firstOf(p.phones, p.phone)].filter(Boolean).join(' · ') }}</p>
                         </div>
-                        <i class="ph ph-caret-right text-stone-300 shrink-0"></i>
                         </RouterLink>
+                        <template v-if="isAndroid && firstOf(p.phones, p.phone)">
+                            <button type="button"
+                                    @click="dialPhone(firstOf(p.phones, p.phone))"
+                                    class="p-2.5 rounded-full bg-green-50 text-green-600 active:bg-green-100 mr-1">
+                                <i class="ph ph-phone text-lg"></i>
+                            </button>
+                            <button type="button"
+                                    @click="openSms(firstOf(p.phones, p.phone))"
+                                    class="p-2.5 rounded-full bg-sky-50 text-sky-600 active:bg-sky-100 mr-3">
+                                <i class="ph ph-chat-circle-text text-lg"></i>
+                            </button>
+                        </template>
+                        <i v-else class="ph ph-caret-right text-stone-300 shrink-0 mr-4"></i>
                     </li>
                 </ul>
             </div>
@@ -70,8 +94,12 @@ const ks = useKeystoreStore()
 const people = ref([])
 const raw = ref([])
 const loading = ref(true)
+const isAndroid = typeof window !== 'undefined' && !!window.Android
 
 const firstOf = (arr, fallback) => Array.isArray(arr) ? arr[0] : (fallback ?? null)
+
+function dialPhone(number) { window.Android.dialPhone(number) }
+function openSms(number) { window.Android.openSms(number, '') }
 
 const emergency = computed(() => people.value.filter(p => p.emergency_contact))
 const others = computed(() => people.value.filter(p => !p.emergency_contact))

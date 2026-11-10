@@ -5,6 +5,25 @@
             <div class="w-8 h-8 border-4 border-violet-200 border-t-violet-600 rounded-full animate-spin"></div>
         </div>
         <form v-else @submit.prevent="save" class="px-4 py-4 space-y-3">
+            <div v-if="id && isAndroid && callablePhones.length"
+                 class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4 space-y-2">
+                <p class="text-xs font-semibold text-stone-400 uppercase tracking-wider">Quick contact</p>
+                <div v-for="phone in callablePhones"
+                     :key="phone"
+                     class="flex items-center gap-2">
+                    <span class="flex-1 text-sm text-stone-700 font-medium truncate">{{ phone }}</span>
+                    <button type="button"
+                            @click="dialPhone(phone)"
+                            class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-green-50 text-green-700 text-sm font-medium hover:bg-green-100 active:bg-green-200 transition-colors shrink-0">
+                        <i class="ph ph-phone"></i> Call
+                    </button>
+                    <button type="button"
+                            @click="openSms(phone)"
+                            class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 text-sky-700 text-sm font-medium hover:bg-sky-100 active:bg-sky-200 transition-colors shrink-0">
+                        <i class="ph ph-chat-circle-text"></i> Text
+                    </button>
+                </div>
+            </div>
             <div class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4 space-y-4">
                 <div>
                     <label class="text-sm font-semibold text-stone-500 block mb-1.5">Name <span class="text-red-400">*</span></label>
@@ -206,6 +225,7 @@ const ks = useKeystoreStore()
 const route = useRoute()
 const router = useRouter()
 const id = route.params.id
+const isAndroid = typeof window !== 'undefined' && !!window.Android
 const form = ref({ name: '', nickname: '', relationship: '', phones: [''], emails: [''], birthday: '', birthday_monthday: '', addresses: [], notes: '', organization: '', title: '', websites: [], last_contact: '', emergency_contact: false })
 const loading = ref(!!id)
 const saving = ref(false)
@@ -213,6 +233,11 @@ const error = ref('')
 let rawPerson = null
 
 const ENCRYPTED_FIELDS = ['name', 'nickname', 'birthday', 'birthday_monthday', 'emails', 'phones', 'relationship', 'addresses', 'notes', 'organization', 'title', 'websites', 'last_contact']
+
+const callablePhones = computed(() => form.value.phones.filter(p => p.trim()))
+
+function dialPhone(number) { window.Android.dialPhone(number) }
+function openSms(number) { window.Android.openSms(number, '') }
 
 const birthdayNoYear = computed({
   get: () => !!form.value.birthday_monthday && !form.value.birthday,
