@@ -26,11 +26,14 @@ export const useKeystoreStore = defineStore('keystore', () => {
   const status = ref('idle')
   // Set when status === 'needs_passphrase'; holds { encrypted_data_key, kdf_salt }
   const backupPayload = ref(null)
+  // True when status === 'needs_passphrase' but other devices also hold the key
+  const canCrossVerify = ref(false)
   // True when a PIN-wrapped key is stored in IndexedDB
   const lockConfigured = ref(false)
 
   let _passphraseResolve = null
   let _passphraseReject = null
+  let _pendingRecord = null
   let _autoLockTimer = null
   let _autoLockListening = false
 
@@ -63,6 +66,26 @@ export const useKeystoreStore = defineStore('keystore', () => {
     await apiFetch('PATCH', `/api/devices/${record.device_id}/key/`, { encrypted_data_key: wrapped })
   }
 
+  function _startWaitingPoll(record) {
+    status.value = 'waiting'
+    ;(async function pollForKey() {
+      await new Promise(r => setTimeout(r, 5000))
+      if (status.value !== 'waiting') return
+      try {
+        const r = await apiFetch('GET', `/api/devices/${record.device_id}/`)
+        if (r.ok) {
+          const { encrypted_data_key } = await r.json()
+          if (encrypted_data_key) {
+            status.value = 'idle'
+            boot()
+            return
+          }
+        }
+      } catch {}
+      pollForKey()
+    })()
+  }
+
   async function _obtainDataKey(record, deviceState) {
     if (deviceState.encrypted_data_key) {
       const key = await unwrapDataKey(deviceState.encrypted_data_key, record.private_key)
@@ -70,12 +93,29 @@ export const useKeystoreStore = defineStore('keystore', () => {
       return key
     }
 
-    const backupRes = await apiFetch('GET', '/api/keybackup/')
-    if (backupRes.ok) {
-      const backup = await backupRes.json()
+    // Fetch both in parallel so we can offer a choice when both are available.
+    const [backupRes, devicesRes] = await Promise.all([
+      apiFetch('GET', '/api/keybackup/'),
+      apiFetch('GET', '/api/devices/'),
+    ])
+
+    let backup = null
+    if (backupRes.ok) backup = await backupRes.json()
+
+    let othersWithKey = []
+    if (devicesRes.ok) {
+      const { results: devices } = await devicesRes.json()
+      othersWithKey = devices.filter(
+        (d) => d.device_id !== record.device_id && d.has_data_key
+      )
+    }
+
+    if (backup) {
       backupPayload.value = backup
+      canCrossVerify.value = othersWithKey.length > 0
+      _pendingRecord = record
       status.value = 'needs_passphrase'
-      // Suspend until submitPassphrase() is called by the UI
+      // Suspend until submitPassphrase() or switchToWaiting() is called by the UI.
       return new Promise((resolve, reject) => {
         _passphraseResolve = async (passphrase) => {
           const key = await unwrapDataKeyFromBackup(
@@ -90,38 +130,39 @@ export const useKeystoreStore = defineStore('keystore', () => {
       })
     }
 
-    const devicesRes = await apiFetch('GET', '/api/devices/')
-    if (devicesRes.ok) {
-      const { results: devices } = await devicesRes.json()
-      const othersWithKey = devices.filter(
-        (d) => d.device_id !== record.device_id && d.has_data_key
-      )
-      if (othersWithKey.length > 0) {
-        status.value = 'waiting'
-        // Poll every 5 s until another device grants the key, then re-boot.
-        ;(async function pollForKey() {
-          await new Promise(r => setTimeout(r, 5000))
-          if (status.value !== 'waiting') return
-          try {
-            const r = await apiFetch('GET', `/api/devices/${record.device_id}/`)
-            if (r.ok) {
-              const { encrypted_data_key } = await r.json()
-              if (encrypted_data_key) {
-                status.value = 'idle'
-                boot()
-                return
-              }
-            }
-          } catch {}
-          pollForKey()
-        })()
-        return null
-      }
+    if (othersWithKey.length > 0) {
+      _startWaitingPoll(record)
+      return null
     }
 
     const key = await generateDataKey()
     await _wrapAndRegister(record, key)
     return key
+  }
+
+  // Switch from the passphrase modal to cross-device verification.
+  function switchToWaiting() {
+    if (!_pendingRecord) return
+    const record = _pendingRecord
+    _pendingRecord = null
+    canCrossVerify.value = false
+    // _startWaitingPoll sets status = 'waiting' synchronously, so boot()'s
+    // catch sees 'waiting' and does not set status to 'failed'.
+    _startWaitingPoll(record)
+    if (_passphraseReject) {
+      _passphraseReject(new Error('cancelled'))
+      _passphraseResolve = null
+      _passphraseReject = null
+    }
+  }
+
+  // Switch from the waiting banner back to the passphrase modal.
+  function switchToPassphrase() {
+    // Setting status to idle stops the poll (it guards on status === 'waiting')
+    // and allows boot() to re-run, which will fetch the backup and re-enter
+    // the needs_passphrase state.
+    status.value = 'idle'
+    boot()
   }
 
   function _triggerStaging(key) {
@@ -262,6 +303,8 @@ export const useKeystoreStore = defineStore('keystore', () => {
     if (!_passphraseResolve) throw new Error('No passphrase prompt pending')
     await _passphraseResolve(passphrase)
     _setupAutoLock()
+    canCrossVerify.value = false
+    _pendingRecord = null
     status.value = 'ready'
     _passphraseResolve = null
     _passphraseReject = null
@@ -374,9 +417,12 @@ export const useKeystoreStore = defineStore('keystore', () => {
     myFingerprint,
     status,
     backupPayload,
+    canCrossVerify,
     lockConfigured,
     boot,
     submitPassphrase,
+    switchToWaiting,
+    switchToPassphrase,
     lock,
     unlock,
     setLockPin,

@@ -133,6 +133,12 @@
                     class="w-full py-3 bg-clay-600 hover:bg-clay-700 disabled:opacity-60 text-white font-semibold rounded-xl transition-colors text-sm">
                 {{ busy ? 'Unlocking…' : 'Unlock' }}
             </button>
+            <button v-if="ks.canCrossVerify"
+                    type="button"
+                    @click="ks.switchToWaiting()"
+                    class="w-full py-2 text-sm text-stone-400 hover:text-stone-600 transition-colors">
+                Use another device instead
+            </button>
         </div>
     </div>
     <!-- Waiting banner -->
@@ -140,12 +146,18 @@
          class="fixed top-0 inset-x-0 z-40 bg-amber-50 border-b border-amber-200 px-4 py-3 text-sm text-amber-800">
         <div class="flex items-start gap-2">
             <i class="ph ph-hourglass text-amber-600 text-base shrink-0 mt-0.5"></i>
-            <div>
+            <div class="flex-1">
                 <p><strong>Waiting for authorisation.</strong> On a trusted device, go to Devices &amp; Keys and grant access to this device.</p>
                 <p v-if="ks.myFingerprint" class="mt-1.5">
                     Verify this device shows the code:
                     <span class="font-mono font-bold tracking-widest ml-1">{{ ks.myFingerprint }}</span>
                 </p>
+                <button v-if="ks.backupPayload"
+                        type="button"
+                        @click="ks.switchToPassphrase()"
+                        class="mt-2 text-amber-700 underline underline-offset-2 hover:text-amber-900 transition-colors">
+                    Use recovery passphrase instead
+                </button>
             </div>
         </div>
     </div>
