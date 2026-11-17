@@ -362,6 +362,19 @@ export const useKeystoreStore = defineStore('keystore', () => {
     lockConfigured.value = true
   }
 
+  // Verify a PIN without changing any state. Returns true if correct (or if no
+  // lock is configured), false if the PIN is wrong.
+  async function verifyPin(pin) {
+    const record = await getDeviceRecord()
+    if (!record?.lock_wrapped) return true
+    try {
+      await unwrapDataKeyFromLock(record.lock_wrapped, record.lock_salt, pin)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   // Verify the current PIN, then restore raw key storage and clear the lock.
   // Throws on wrong PIN.
   async function removeLockPin(pin) {
@@ -425,6 +438,7 @@ export const useKeystoreStore = defineStore('keystore', () => {
     switchToPassphrase,
     lock,
     unlock,
+    verifyPin,
     setLockPin,
     removeLockPin,
     changeLockPin,

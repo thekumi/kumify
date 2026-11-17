@@ -24,7 +24,7 @@
                 </button>
             </div>
             <button type="button"
-                    @click="showPrivate = !showPrivate"
+                    @click="togglePrivate"
                     class="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-xl border transition-colors"
                     :class="showPrivate ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-stone-200 text-stone-400'">
                 <i :class="showPrivate ? 'ph ph-lock-simple-open' : 'ph ph-lock-simple'"
@@ -133,12 +133,14 @@
         </div>
         </Teleport>
         <BottomNav />
+        <PrivateAuthModal :show="authPending" @verified="onAuthVerified" @cancel="authPending = false" />
     </div>
 </template>
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
+import PrivateAuthModal from '@/components/PrivateAuthModal.vue'
 import { useKeystoreStore } from '@/stores/keystore'
 import { useSyncStore } from '@/stores/sync'
 import { dbGetAll } from '@/lib/db'
@@ -146,6 +148,15 @@ import { b64decode } from '@/keystore/util'
 
 const ks = useKeystoreStore()
 const syncStore = useSyncStore()
+const authPending = ref(false)
+
+function togglePrivate() {
+  if (showPrivate.value) { showPrivate.value = false; return }
+  if (!ks.lockConfigured) { showPrivate.value = true; return }
+  authPending.value = true
+}
+
+function onAuthVerified() { authPending.value = false; showPrivate.value = true }
 const loading = ref(true)
 const typeFilter = ref('all')
 const sortMode = ref('newest')

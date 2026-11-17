@@ -143,5 +143,17 @@ watch(
   { immediate: true },
 )
 
+watch(() => props.showPrivate, (val) => {
+  if (!val) return
+  // Clear entries that were cached as hidden (blobUrl: null) so they reload.
+  const hidden = props.attachments.filter(item => loaded.value[item.id]?.private && !loaded.value[item.id]?.blobUrl)
+  if (hidden.length) {
+    const next = { ...loaded.value }
+    for (const item of hidden) delete next[item.id]
+    loaded.value = next
+  }
+  for (const item of props.attachments) loadItem(item)
+})
+
 onUnmounted(() => { for (const url of blobsToRevoke) URL.revokeObjectURL(url) })
 </script>
