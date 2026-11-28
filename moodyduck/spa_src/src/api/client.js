@@ -37,17 +37,26 @@ export const api = {
   delete: (path)         => request('DELETE', path),
 
   async getAll(path) {
-    const results = []
+    return (await api.getAllWithSyncTime(path)).items
+  },
+
+  // Like getAll, but also returns the server's X-Sync-Time from the first
+  // page: the server clock reading taken before the query ran, used as the
+  // next incremental sync cursor.
+  async getAllWithSyncTime(path) {
+    const items = []
+    let syncTime = null
     let url = `${BASE}${path}`
     while (url) {
       const res = await fetch(url, { headers: getHeaders() })
-      if (!res.ok) throw new Error('API error')
+      if (!res.ok) throw Object.assign(new Error('API error'), { status: res.status })
+      if (syncTime === null) syncTime = res.headers.get('X-Sync-Time')
       const data = await res.json()
-      if (Array.isArray(data)) { results.push(...data); break }
-      results.push(...(data.results ?? []))
+      if (Array.isArray(data)) { items.push(...data); break }
+      items.push(...(data.results ?? []))
       // Use only the path+query to avoid mixed-content issues with absolute next URLs.
       url = data.next ? new URL(data.next, window.location.origin).pathname + new URL(data.next, window.location.origin).search : null
     }
-    return results
+    return { items, syncTime }
   },
 }

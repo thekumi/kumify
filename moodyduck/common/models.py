@@ -9,7 +9,7 @@ class DeletionLog(models.Model):
 
     user = models.ForeignKey(get_user_model(), on_delete=models.CASCADE)
     resource_type = models.CharField(max_length=64)
-    resource_id = models.IntegerField()
+    resource_id = models.CharField(max_length=64)
     deleted_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

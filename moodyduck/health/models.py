@@ -9,6 +9,7 @@ class Medication(models.Model):
 
     user = models.ForeignKey(get_user_model(), models.CASCADE)
     encrypted_payload = models.JSONField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return str(self.pk)
@@ -23,6 +24,7 @@ class HealthParameter(models.Model):
     icon = models.CharField(max_length=64, default="ph ph-heart", null=True, blank=True)
     unit = models.CharField(max_length=12, null=True, blank=True)
     encrypted_payload = models.JSONField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return self.name or str(self.pk)
@@ -81,6 +83,7 @@ class Vaccination(models.Model):
     next_due = models.DateField(null=True, blank=True)
     notes = models.TextField(null=True, blank=True)
     encrypted_payload = models.JSONField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         if self.administered_on:

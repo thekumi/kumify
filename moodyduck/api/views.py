@@ -23,9 +23,17 @@ from rest_framework.views import APIView
 from moodyduck.cbt.models import ThoughtRecord
 from moodyduck.common.helpers import get_upload_path
 from moodyduck.common.models import DeletionLog, ErrorLog
+from moodyduck.common.sync import (
+    SYNC_TIME_HEADER,
+    SinceFilterMixin,
+    format_dt,
+    parse_dt,
+    touch,
+)
 from moodyduck.dreams.models import Dream, DreamMedia, Theme
 from moodyduck.friends.models import Person
 from moodyduck.gpslog.models import GPSPoint
+from moodyduck.habits.models import Habit
 from moodyduck.health.models import (
     BasicMedicalInfo,
     HealthLog,
@@ -51,6 +59,7 @@ from moodyduck.notifications.models import (
     UnifiedPushSubscription,
 )
 from moodyduck.notifications.tasks import send_push_to_user
+from moodyduck.planner.models import CalendarEvent, Task
 from moodyduck.profiles.models import (
     EmergencyAccessLog,
     RegistrationReason,
@@ -92,34 +101,74 @@ from .serializers import (
 )
 
 
-class SinceFilterMixin:
-    """Adds ?since=<iso_datetime> filtering on updated_at to list actions."""
-
-    def filter_queryset(self, queryset):
-        qs = super().filter_queryset(queryset)
-        since = self.request.query_params.get("since")
-        if since and self.action == "list":
-            try:
-                since_dt = timezone.datetime.fromisoformat(since.replace("Z", "+00:00"))
-                qs = qs.filter(updated_at__gt=since_dt)
-            except (ValueError, AttributeError):
-                pass
-        return qs
+def _sync_resource_id(value):
+    # DeletionLog stores ids as strings; integer pks must round-trip as numbers
+    # so they match the IndexedDB keys on the client.
+    return int(value) if value.isdigit() else value
 
 
 class SyncDeletionsView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
+        started = timezone.now()
         qs = DeletionLog.objects.filter(user=request.user)
         since = request.query_params.get("since")
         if since:
-            try:
-                since_dt = timezone.datetime.fromisoformat(since.replace("Z", "+00:00"))
+            since_dt = parse_dt(since)
+            if since_dt is not None:
                 qs = qs.filter(deleted_at__gt=since_dt)
-            except ValueError:
-                pass
-        return Response(list(qs.values("resource_type", "resource_id", "deleted_at")))
+        rows = [
+            {**row, "resource_id": _sync_resource_id(row["resource_id"])}
+            for row in qs.values("resource_type", "resource_id", "deleted_at")
+        ]
+        response = Response(rows)
+        response[SYNC_TIME_HEADER] = format_dt(started)
+        return response
+
+
+def _sync_manifest_querysets(user):
+    return {
+        "statuses": Status.objects.filter(user=user),
+        "moods": Mood.objects.filter(user=user),
+        "activities": Activity.objects.filter(user=user),
+        "activity_categories": ActivityCategory.objects.filter(user=user),
+        "dreams": Dream.objects.filter(user=user),
+        "habits": Habit.objects.filter(user=user),
+        "health_logs": HealthLog.objects.filter(user=user),
+        "cbt_records": ThoughtRecord.objects.filter(user=user),
+        "health_parameters": HealthParameter.objects.filter(user=user),
+        "medications": Medication.objects.filter(user=user),
+        "vaccinations": Vaccination.objects.filter(user=user),
+        "people": Person.objects.filter(user=user),
+        "properties": CustomProperty.objects.filter(user=user),
+        "calendar_events": CalendarEvent.objects.filter(calendar__user=user),
+        "tasks": Task.objects.filter(task_list__user=user),
+    }
+
+
+class SyncManifestView(APIView):
+    """Every synced record's id and updated_at, keyed by client store name.
+
+    Clients diff this against their local copy to fetch what they are missing
+    or have stale, and to drop records the server no longer has, without
+    relying on the incremental cursor or the (pruned) deletion log.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        started = timezone.now()
+        stores = {
+            store: [
+                [pk, format_dt(updated_at)]
+                for pk, updated_at in qs.order_by().values_list("pk", "updated_at")
+            ]
+            for store, qs in _sync_manifest_querysets(request.user).items()
+        }
+        response = Response({"server_time": format_dt(started), "stores": stores})
+        response[SYNC_TIME_HEADER] = format_dt(started)
+        return response
 
 
 class StatusCheckView(View):
@@ -312,6 +361,12 @@ _SCRUB_FIELDS = {
 }
 
 
+def _sync_stamp(model):
+    """Extra .update() kwargs that keep updated_at moving for synced models."""
+    fields = {f.name for f in model._meta.get_fields()}
+    return {"updated_at": timezone.now()} if "updated_at" in fields else {}
+
+
 def _any_plaintext_q(fields):
     q = Q()
     for f in fields:
@@ -443,7 +498,7 @@ class StagingView(APIView):
                     continue
                 rows = model.objects.filter(
                     **{user_field: request.user, "pk": pk}
-                ).update(encrypted_payload=payload)
+                ).update(encrypted_payload=payload, **_sync_stamp(model))
                 if rows:
                     updated += rows
                 else:
@@ -454,7 +509,11 @@ class StagingView(APIView):
             if not pk or not payload:
                 continue
             rows = Status.objects.filter(user=request.user, pk=pk).update(
-                encrypted_payload=payload, mood=None, title=None, text=None
+                encrypted_payload=payload,
+                mood=None,
+                title=None,
+                text=None,
+                updated_at=timezone.now(),
             )
             if rows:
                 StatusActivity.objects.filter(status_id=pk).delete()
@@ -470,7 +529,10 @@ class StagingView(APIView):
             if not pk or not payload:
                 continue
             rows = Vaccination.objects.filter(user=request.user, pk=pk).update(
-                encrypted_payload=payload, administered_on=None, next_due=None
+                encrypted_payload=payload,
+                administered_on=None,
+                next_due=None,
+                updated_at=timezone.now(),
             )
             if rows:
                 updated += rows
@@ -488,6 +550,7 @@ class StagingView(APIView):
                 encrypted_payload=payload, value=None
             )
             if rows:
+                touch(HealthLog, records__pk=pk)
                 updated += rows
             else:
                 errors.append(
@@ -596,7 +659,13 @@ class ScrubView(APIView):
                 try:
                     rows = model.objects.filter(
                         pk=pk, **{user_field: request.user}
-                    ).update(encrypted_payload=payload, **null_kwargs)
+                    ).update(
+                        encrypted_payload=payload,
+                        **null_kwargs,
+                        **_sync_stamp(model),
+                    )
+                    if rows and model is HealthRecord:
+                        touch(HealthLog, records__pk=pk)
                     total += rows
                 except (ValueError, TypeError) as e:
                     errors.append({"id": pk, "model": key, "error": str(e)})
@@ -701,7 +770,7 @@ class EmergencyAccessLogViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class PersonViewSet(viewsets.ModelViewSet):
+class PersonViewSet(SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = PersonSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -855,7 +924,7 @@ class StatusViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class CustomPropertyViewSet(viewsets.ModelViewSet):
+class CustomPropertyViewSet(SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = CustomPropertySerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -877,7 +946,7 @@ class HabitViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class HealthParameterViewSet(viewsets.ModelViewSet):
+class HealthParameterViewSet(SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = HealthParameterSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -904,7 +973,7 @@ class HealthLogViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class VaccinationViewSet(viewsets.ModelViewSet):
+class VaccinationViewSet(SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = VaccinationSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -1154,7 +1223,7 @@ class DashboardStatsView(APIView):
         )
 
 
-class MedicationViewSet(viewsets.ModelViewSet):
+class MedicationViewSet(SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = MedicationSerializer
     permission_classes = [permissions.IsAuthenticated]
 

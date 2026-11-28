@@ -3,6 +3,8 @@ from rest_framework import permissions, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from moodyduck.common.sync import SinceFilterMixin
+
 from .models import CalendarEvent, Task, TaskList, UserCalendar
 from .registry import get_virtual_calendars, get_virtual_task_lists
 from .serializers import (
@@ -33,7 +35,7 @@ class UserCalendarViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class CalendarEventViewSet(viewsets.ModelViewSet):
+class CalendarEventViewSet(SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = CalendarEventSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -72,7 +74,7 @@ class TaskListViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class TaskViewSet(viewsets.ModelViewSet):
+class TaskViewSet(SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = TaskSerializer
     permission_classes = [permissions.IsAuthenticated]
 

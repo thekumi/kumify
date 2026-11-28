@@ -34,6 +34,7 @@ class CalendarEvent(models.Model):
     # the requested date window.
     rrule = models.CharField(max_length=256, null=True, blank=True)
     encrypted_payload = models.JSONField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["start"]
@@ -80,6 +81,7 @@ class Task(models.Model):
     done = models.BooleanField(default=False)
     done_at = models.DateTimeField(null=True, blank=True)
     encrypted_payload = models.JSONField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["due_date", "pk"]

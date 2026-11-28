@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from moodyduck.common.sync import SyncFieldsMixin
+
 from .models import CalendarEvent, Task, TaskList, UserCalendar
 
 
@@ -17,7 +19,7 @@ class UserCalendarSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "virtual_key"]
 
 
-class CalendarEventSerializer(serializers.ModelSerializer):
+class CalendarEventSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     calendar = serializers.PrimaryKeyRelatedField(queryset=UserCalendar.objects.none())
 
     class Meta:
@@ -60,7 +62,7 @@ class TaskListSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "virtual_key"]
 
 
-class TaskSerializer(serializers.ModelSerializer):
+class TaskSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     task_list = serializers.PrimaryKeyRelatedField(queryset=TaskList.objects.none())
 
     class Meta:

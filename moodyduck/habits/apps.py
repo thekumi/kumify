@@ -24,4 +24,4 @@ class HabitsConfig(AppConfig):
                     resource_id=instance.pk,
                 )
 
-        pre_delete.connect(_log_habit, sender=Habit)
+        pre_delete.connect(_log_habit, sender=Habit, weak=False)

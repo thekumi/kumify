@@ -24,4 +24,4 @@ class FriendsConfig(AppConfig):
                     resource_id=instance.pk,
                 )
 
-        pre_delete.connect(_log_person, sender=Person)
+        pre_delete.connect(_log_person, sender=Person, weak=False)

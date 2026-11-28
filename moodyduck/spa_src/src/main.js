@@ -123,12 +123,16 @@ let pluginsLoaded = false
 watch(
   () => useKeystoreStore(pinia).status,
   async (status) => {
-    if (status === 'ready' && !pluginsLoaded) {
+    if (status !== 'ready') return
+    const syncStore = useSyncStore(pinia)
+    if (!pluginsLoaded) {
       pluginsLoaded = true
-      const syncStore = useSyncStore(pinia)
-      await syncStore.init()
+      await syncStore.init({ isReady: () => useKeystoreStore(pinia).status === 'ready' })
       syncStore.trigger()
       await loadPlugins()
+    } else {
+      // Unlocked again after an auto-lock: catch up on changes made elsewhere.
+      syncStore.triggerAuto()
     }
   }
 )

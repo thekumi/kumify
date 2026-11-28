@@ -134,6 +134,7 @@ class CustomProperty(models.Model):
 
     user = models.ForeignKey(get_user_model(), models.CASCADE)
     encrypted_payload = models.JSONField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return f"Property #{self.id}"

@@ -19,4 +19,4 @@ class CbtConfig(AppConfig):
                     resource_id=instance.pk,
                 )
 
-        pre_delete.connect(handler, sender=ThoughtRecord)
+        pre_delete.connect(handler, sender=ThoughtRecord, weak=False)

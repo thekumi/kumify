@@ -20,6 +20,7 @@ class Person(models.Model):
     emergency_contact = models.BooleanField(default=False)
     last_contact = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
         return self.name or str(self.pk)

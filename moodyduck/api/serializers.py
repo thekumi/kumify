@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from moodyduck.cbt.models import ThoughtRecord
 from moodyduck.common.models import ErrorLog
+from moodyduck.common.sync import SyncFieldsMixin
 from moodyduck.dreams.models import Dream, DreamMedia, DreamTheme, Theme
 from moodyduck.friends.models import Person
 from moodyduck.habits.models import Habit
@@ -99,7 +100,7 @@ class StatusMediaSerializer(serializers.ModelSerializer):
         return obj.file.url
 
 
-class MoodSerializer(serializers.ModelSerializer):
+class MoodSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = Mood
         fields = ["id", "name", "value", "icon", "color", "encrypted_payload"]
@@ -110,7 +111,7 @@ class MoodSerializer(serializers.ModelSerializer):
         }
 
 
-class StatusSerializer(serializers.ModelSerializer):
+class StatusSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     mood = serializers.PrimaryKeyRelatedField(
         queryset=Mood.objects.none(), allow_null=True, required=False
     )
@@ -190,7 +191,7 @@ class StatusSerializer(serializers.ModelSerializer):
                 StatusActivity.objects.create(status=status, activity=activity)
 
 
-class ActivityCategorySerializer(serializers.ModelSerializer):
+class ActivityCategorySerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = ActivityCategory
         fields = ["id", "name", "icon", "color", "encrypted_payload"]
@@ -201,7 +202,7 @@ class ActivityCategorySerializer(serializers.ModelSerializer):
         }
 
 
-class ActivitySerializer(serializers.ModelSerializer):
+class ActivitySerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = Activity
         fields = [
@@ -220,21 +221,21 @@ class ActivitySerializer(serializers.ModelSerializer):
         }
 
 
-class CustomPropertySerializer(serializers.ModelSerializer):
+class CustomPropertySerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = CustomProperty
         fields = ["id", "encrypted_payload"]
         read_only_fields = ["id"]
 
 
-class HabitSerializer(serializers.ModelSerializer):
+class HabitSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = Habit
         fields = ["id", "encrypted_payload"]
         read_only_fields = ["id"]
 
 
-class HealthParameterSerializer(serializers.ModelSerializer):
+class HealthParameterSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = HealthParameter
         fields = ["id", "name", "unit", "icon", "encrypted_payload"]
@@ -272,7 +273,7 @@ class HealthRecordWriteSerializer(serializers.Serializer):
             )
 
 
-class HealthLogSerializer(serializers.ModelSerializer):
+class HealthLogSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     records = HealthRecordSerializer(many=True, read_only=True)
 
     class Meta:
@@ -281,7 +282,7 @@ class HealthLogSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
 
-class HealthLogWriteSerializer(serializers.ModelSerializer):
+class HealthLogWriteSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     records = HealthRecordWriteSerializer(many=True, required=False)
 
     class Meta:
@@ -343,14 +344,14 @@ class HealthLogWriteSerializer(serializers.ModelSerializer):
         ).delete()
 
 
-class MedicationSerializer(serializers.ModelSerializer):
+class MedicationSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = Medication
         fields = ["id", "encrypted_payload"]
         read_only_fields = ["id"]
 
 
-class VaccinationSerializer(serializers.ModelSerializer):
+class VaccinationSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = Vaccination
         fields = [
@@ -384,7 +385,7 @@ class VaccinationSerializer(serializers.ModelSerializer):
         }
 
 
-class CBTRecordSerializer(serializers.ModelSerializer):
+class CBTRecordSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = ThoughtRecord
         fields = "__all__"
@@ -425,7 +426,7 @@ class ThemeSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
 
-class DreamSerializer(serializers.ModelSerializer):
+class DreamSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     mood = serializers.PrimaryKeyRelatedField(
         queryset=Mood.objects.none(), allow_null=True, required=False
     )
@@ -546,7 +547,7 @@ class EmergencyContactSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
 
-class PersonSerializer(serializers.ModelSerializer):
+class PersonSerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = Person
         fields = [
