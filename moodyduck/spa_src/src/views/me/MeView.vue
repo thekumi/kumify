@@ -23,6 +23,26 @@
                 <i class="ph ph-caret-right text-stone-300"></i>
                 </RouterLink>
             </div>
+            <!-- Device preferences -->
+            <div class="bg-white rounded-2xl border border-stone-100 shadow-sm px-4 py-4 flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-sky-100 flex items-center justify-center shrink-0">
+                    <i class="ph ph-image text-lg text-sky-600"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium text-stone-700">Reduce image size</p>
+                    <p class="text-xs text-stone-400 mt-0.5">Shrinks large photos before upload. Applies to this device.</p>
+                </div>
+                <button type="button"
+                        role="switch"
+                        :aria-checked="reduceImages"
+                        aria-label="Reduce image size"
+                        @click="toggleReduceImages"
+                        class="relative w-10 h-5 rounded-full transition-colors shrink-0"
+                        :class="reduceImages ? 'bg-clay-600' : 'bg-stone-200'">
+                    <span class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                          :class="reduceImages ? 'translate-x-5' : 'translate-x-0'"></span>
+                </button>
+            </div>
             <!-- Staff-only section -->
             <div v-if="auth.user?.is_staff"
                  class="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden divide-y divide-stone-50">
@@ -61,11 +81,12 @@
     </div>
 </template>
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { useAuthStore } from '@/stores/auth'
+import { getReduceImages, setReduceImages } from '@/lib/imageResize'
 import { useSyncStore } from '@/stores/sync'
 
 const auth = useAuthStore()
@@ -86,6 +107,13 @@ const links = [
   { to: '/planner/settings',     label: 'Planner',            icon: 'ph ph-calendar-dots',       bg: 'bg-indigo-100',  color: 'text-indigo-600' },
   { to: '/me/import/daylio',   label: 'Import from Daylio', icon: 'ph ph-download-simple',     bg: 'bg-orange-100',  color: 'text-orange-600' },
 ]
+
+const reduceImages = ref(getReduceImages())
+
+function toggleReduceImages() {
+  reduceImages.value = !reduceImages.value
+  setReduceImages(reduceImages.value)
+}
 
 function handleResync() {
   sync.trigger({ force: true })

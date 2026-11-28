@@ -1,5 +1,6 @@
 import { api } from './client'
 import { b64encode } from '@/keystore/util'
+import { prepareImageUpload } from '@/lib/imageResize'
 
 export const getMoods        = ()       => api.getAll('/moods/')
 export const createMood      = (d)      => api.post('/moods/', d)
@@ -33,6 +34,7 @@ export const getStatusSources = (prefix='') => api.get(`/statuses/sources/?prefi
 export const getDashboard    = ()       => api.get('/stats/dashboard/')
 
 export async function uploadAttachment(statusId, file, dataKey, isPrivate = false, source = null) {
+  file = await prepareImageUpload(file)
   const fileBytes = await file.arrayBuffer()
   const fileIv = crypto.getRandomValues(new Uint8Array(12))
   const encryptedFile = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: fileIv }, dataKey, fileBytes)

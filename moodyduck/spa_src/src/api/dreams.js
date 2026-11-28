@@ -1,5 +1,6 @@
 import { api } from './client'
 import { b64encode } from '@/keystore/util'
+import { prepareImageUpload } from '@/lib/imageResize'
 
 export const getDreams    = (page=1) => api.get(`/dreams/?page=${page}`)
 export const getAllDreams  = (params) => {
@@ -12,6 +13,7 @@ export const updateDream  = (id, d)  => api.patch(`/dreams/${id}/`, d)
 export const deleteDream  = (id)     => api.delete(`/dreams/${id}/`)
 
 export async function uploadDreamAttachment(dreamId, file, dataKey, isPrivate = false) {
+  file = await prepareImageUpload(file)
   const fileBytes = await file.arrayBuffer()
   const fileIv = crypto.getRandomValues(new Uint8Array(12))
   const encryptedFile = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: fileIv }, dataKey, fileBytes)
