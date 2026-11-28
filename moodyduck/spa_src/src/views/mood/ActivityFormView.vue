@@ -16,11 +16,14 @@
                     <IconPicker v-model="form.icon" fallback="ph ph-check" :color="form.color" />
                 </div>
                 <div v-if="categories.length">
-                    <label class="text-sm font-semibold text-stone-500 block mb-1.5">Category</label>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-sm font-semibold text-stone-500">Category</label>
+                        <PrivateToggle v-if="categories.some(isPrivateCategory)" v-model="showPrivate" />
+                    </div>
                     <select v-model="form.category"
                             class="w-full px-3 py-2.5 rounded-xl border border-stone-200 focus:outline-none focus:ring-2 focus:ring-clay-400 text-stone-800 bg-stone-50 text-sm">
                         <option :value="null">No category</option>
-                        <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                        <option v-for="c in pickerCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
                     </select>
                 </div>
                 <div>
@@ -31,6 +34,24 @@
                                class="w-10 h-10 rounded-xl border border-stone-200 cursor-pointer p-0.5 bg-stone-50" />
                         <span class="text-sm text-stone-500 font-mono">{{ form.color }}</span>
                     </div>
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                    <div>
+                        <p class="text-sm font-semibold text-stone-700">Private</p>
+                        <p class="text-xs text-stone-400 mt-0.5">
+                            {{ categoryPrivate ? 'Its category is private, so it is hidden too' : 'Hidden in entries, stats and habits until you unlock private items' }}
+                        </p>
+                    </div>
+                    <button type="button"
+                            role="switch"
+                            :aria-checked="form.private || categoryPrivate"
+                            :disabled="categoryPrivate"
+                            @click="form.private = !form.private"
+                            class="relative w-10 h-5 rounded-full transition-colors shrink-0 disabled:opacity-60"
+                            :class="form.private || categoryPrivate ? 'bg-amber-500' : 'bg-stone-200'">
+                        <span class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                              :class="form.private || categoryPrivate ? 'translate-x-5' : 'translate-x-0'"></span>
+                    </button>
                 </div>
                 <div v-if="id" class="flex items-center justify-between pt-1">
                     <div>
@@ -64,11 +85,13 @@
     </div>
 </template>
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import IconPicker from '@/components/IconPicker.vue'
+import PrivateToggle from '@/components/PrivateToggle.vue'
+import { isPrivateCategory } from '@/lib/privacy'
 import { useKeystoreStore } from '@/stores/keystore'
 import { createOrQueue, saveEncryptedOrQueue, deleteOrQueue } from '@/lib/offlineMutation'
 import { dbGet, dbGetAll } from '@/lib/db'
@@ -77,15 +100,22 @@ const ks = useKeystoreStore()
 const route = useRoute()
 const router = useRouter()
 const id = route.params.id
-const form = ref({ name: '', icon: 'ph ph-check', color: '#488460', category: null, hidden: false })
+const form = ref({ name: '', icon: 'ph ph-check', color: '#488460', category: null, hidden: false, private: false })
 const categories = ref([])
+const showPrivate = ref(false)
+// Private categories stay out of the dropdown until revealed, except the one
+// the activity is already in.
+const pickerCategories = computed(() =>
+  categories.value.filter(c => showPrivate.value || !isPrivateCategory(c) || c.id === form.value.category)
+)
+const categoryPrivate = computed(() => isPrivateCategory(categories.value.find(c => c.id === form.value.category)))
 const saving = ref(false)
 const error = ref('')
 let rawActivity = null
 
 async function fillForm(activity) {
   const a = await ks.decrypt(activity)
-  form.value = { name: a.name ?? '', icon: a.icon ?? 'ph ph-check', color: a.color ?? '#488460', category: activity.category ?? null, hidden: activity.hidden ?? false }
+  form.value = { name: a.name ?? '', icon: a.icon ?? 'ph ph-check', color: a.color ?? '#488460', category: activity.category ?? null, hidden: activity.hidden ?? false, private: !!a.private }
 }
 
 watch(() => ks.dataKey, async (key) => { if (key && rawActivity) await fillForm(rawActivity) })
@@ -94,10 +124,11 @@ async function save() {
   saving.value = true; error.value = ''
   try {
     if (id) {
-      await saveEncryptedOrQueue('/activities/', id, form.value, ['name', 'icon', 'color'], rawActivity, ks, 'activities')
+      await saveEncryptedOrQueue('/activities/', id, form.value, ['name', 'icon', 'color', 'private'], rawActivity, ks, 'activities')
     } else {
       const toEncrypt = { name: form.value.name, icon: form.value.icon || 'ph ph-check' }
       if (form.value.color) toEncrypt.color = form.value.color
+      if (form.value.private) toEncrypt.private = true
       await createOrQueue('/activities/', { category: form.value.category, encrypted_payload: await ks.encryptPayload(toEncrypt) }, 'activities')
     }
     router.push('/mood/settings/activities')

@@ -10,7 +10,7 @@
                 </div>
                 <div>
                     <h2 class="font-semibold text-stone-800">Private content</h2>
-                    <p class="text-xs text-stone-400">Enter your PIN to view private attachments</p>
+                    <p class="text-xs text-stone-400">Enter your PIN to view private content</p>
                 </div>
             </div>
             <p v-if="error"

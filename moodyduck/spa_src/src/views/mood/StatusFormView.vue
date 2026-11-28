@@ -52,7 +52,10 @@
             <!-- Activities -->
             <div v-if="activities.length"
                  class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
-                <p class="text-sm font-semibold text-stone-500 mb-3">Activities</p>
+                <div class="flex items-center justify-between mb-3">
+                    <p class="text-sm font-semibold text-stone-500">Activities</p>
+                    <PrivateToggle v-if="hasPrivateActivities" v-model="showPrivate" />
+                </div>
                 <div v-for="group in groupedActivities"
                      :key="group.id ?? '__none__'"
                      class="mb-3 last:mb-0">
@@ -77,6 +80,9 @@
                                :style="a.color ? `color:${a.color}` : ''"
                                class="text-base"></i>
                             {{ a.name || '—' }}
+                            <i v-if="a.private"
+                               class="ph ph-lock-simple text-xs text-amber-600"
+                               title="Private"></i>
                         </button>
                     </div>
                 </div>
@@ -189,6 +195,8 @@ import { useRoute, useRouter } from 'vue-router'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import MediaGallery from '@/components/MediaGallery.vue'
+import PrivateToggle from '@/components/PrivateToggle.vue'
+import { isPrivateActivity, withCategoryPrivacy } from '@/lib/privacy'
 import { getStatus, uploadAttachment, deleteAttachment } from '@/api/mood'
 import { useKeystoreStore } from '@/stores/keystore'
 import { createOrQueue, updateOrQueue } from '@/lib/offlineMutation'
@@ -222,6 +230,10 @@ function toLocalDatetime(iso) {
   return local.toISOString().slice(0, 16)
 }
 const selectedActivities = ref(new Set())
+// Private activities are left out of the picker until revealed; ones already
+// on the entry stay selected, so saving never drops them.
+const showPrivate = ref(false)
+const hasPrivateActivities = computed(() => activities.value.some(isPrivateActivity))
 const existingAttachments = ref([])
 const pendingFiles = ref([])
 const loading = ref(true)
@@ -280,6 +292,7 @@ const groupedActivities = computed(() => {
   const groups = []
   const seen = new Set()
   for (const a of activities.value) {
+    if (!showPrivate.value && isPrivateActivity(a)) continue
     const catId = a.category ?? null
     if (!seen.has(catId)) {
       seen.add(catId)
@@ -298,8 +311,8 @@ async function applyDecryption() {
   const dm = await ks.decryptAll(rawMoods.value)
   dm.sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0))
   moods.value = dm
-  activities.value = await ks.decryptAll(rawActivities.value.filter(a => !a.hidden))
   activityCategories.value = await ks.decryptAll(rawActivityCategories.value)
+  activities.value = withCategoryPrivacy(await ks.decryptAll(rawActivities.value.filter(a => !a.hidden)), activityCategories.value)
   properties.value = await ks.decryptAll(rawProperties.value)
   if (rawStatus && isEdit) {
     const s = await ks.decrypt(rawStatus)

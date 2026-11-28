@@ -24,6 +24,21 @@
                         <span class="text-sm text-stone-500 font-mono">{{ form.color }}</span>
                     </div>
                 </div>
+                <div class="flex items-center justify-between pt-1">
+                    <div>
+                        <p class="text-sm font-semibold text-stone-700">Private</p>
+                        <p class="text-xs text-stone-400 mt-0.5">All activities in this category are hidden until you unlock private items</p>
+                    </div>
+                    <button type="button"
+                            role="switch"
+                            :aria-checked="form.private"
+                            @click="form.private = !form.private"
+                            class="relative w-10 h-5 rounded-full transition-colors shrink-0 disabled:opacity-60"
+                            :class="form.private ? 'bg-amber-500' : 'bg-stone-200'">
+                        <span class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                              :class="form.private ? 'translate-x-5' : 'translate-x-0'"></span>
+                    </button>
+                </div>
             </div>
             <p v-if="error"
                class="text-sm text-red-600 bg-red-50 rounded-xl px-4 py-3">{{ error }}</p>
@@ -56,14 +71,14 @@ const ks = useKeystoreStore()
 const route = useRoute()
 const router = useRouter()
 const id = route.params.id
-const form = ref({ name: '', icon: 'ph ph-tag', color: '#488460' })
+const form = ref({ name: '', icon: 'ph ph-tag', color: '#488460', private: false })
 const saving = ref(false)
 const error = ref('')
 let rawCategory = null
 
 async function fillForm(cat) {
   const c = await ks.decrypt(cat)
-  form.value = { name: c.name ?? '', icon: c.icon ?? 'ph ph-tag', color: c.color ?? '#488460' }
+  form.value = { name: c.name ?? '', icon: c.icon ?? 'ph ph-tag', color: c.color ?? '#488460', private: !!c.private }
 }
 
 watch(() => ks.dataKey, async (key) => { if (key && rawCategory) await fillForm(rawCategory) })
@@ -72,10 +87,11 @@ async function save() {
   saving.value = true; error.value = ''
   try {
     if (id) {
-      await saveEncryptedOrQueue('/activity-categories/', id, form.value, ['name', 'icon', 'color'], rawCategory, ks, 'activity_categories')
+      await saveEncryptedOrQueue('/activity-categories/', id, form.value, ['name', 'icon', 'color', 'private'], rawCategory, ks, 'activity_categories')
     } else {
       const toEncrypt = { name: form.value.name, icon: form.value.icon || 'ph ph-tag' }
       if (form.value.color) toEncrypt.color = form.value.color
+      if (form.value.private) toEncrypt.private = true
       await createOrQueue('/activity-categories/', { encrypted_payload: await ks.encryptPayload(toEncrypt) }, 'activity_categories')
     }
     router.push('/mood/settings/activities/categories')

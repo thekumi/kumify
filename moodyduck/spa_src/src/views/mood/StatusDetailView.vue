@@ -2,6 +2,7 @@
     <div class="pb-nav">
         <TopBar :title="mood?.name || 'Entry'" :back="true">
         <template #actions>
+            <PrivateToggle v-if="mightHavePrivate" v-model="showPrivate" compact />
             <RouterLink :to="`/mood/${id}/edit`" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-stone-100 transition-colors">
             <i class="ph ph-pencil-simple text-stone-600"></i>
             </RouterLink>
@@ -40,6 +41,9 @@
                            :style="a.color ? `color:${a.color}` : ''"
                            class="text-base"></i>
                         {{ a.name || '—' }}
+                        <i v-if="a.private"
+                           class="ph ph-lock-simple text-xs text-amber-600"
+                           title="Private"></i>
                     </span>
                 </div>
             </div>
@@ -59,21 +63,9 @@
             </div>
             <div v-if="status.attachments?.length"
                  class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
-                <div class="flex items-center justify-between mb-3">
-                    <p class="text-xs font-semibold text-stone-400 uppercase tracking-wider">Attachments</p>
-                    <button v-if="mightHavePrivate"
-                            type="button"
-                            @click="togglePrivate"
-                            class="flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border transition-colors"
-                            :class="showPrivate ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-stone-200 text-stone-400 hover:text-stone-600'">
-                        <i :class="showPrivate ? 'ph ph-lock-simple-open' : 'ph ph-lock-simple'"
-                           class="text-sm"></i>
-                        Private
-                    </button>
-                </div>
+                <p class="text-xs font-semibold text-stone-400 uppercase tracking-wider mb-3">Attachments</p>
                 <MediaGallery :attachments="status.attachments" :dataKey="ks.dataKey" :showPrivate="showPrivate" />
             </div>
-            <PrivateAuthModal :show="authPending" @verified="onAuthVerified" @cancel="authPending = false" />
             <button type="button"
                     @click="remove"
                     class="w-full py-3 rounded-xl border border-red-100 bg-red-50 text-red-600 text-sm font-medium hover:bg-red-100 transition-colors mt-2">
@@ -89,11 +81,12 @@ import { useRoute, useRouter } from 'vue-router'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import MediaGallery from '@/components/MediaGallery.vue'
-import PrivateAuthModal from '@/components/PrivateAuthModal.vue'
+import PrivateToggle from '@/components/PrivateToggle.vue'
 import { getStatus } from '@/api/mood'
 import { useKeystoreStore } from '@/stores/keystore'
 import { dbGet, dbGetAll } from '@/lib/db'
 import { deleteOrQueue } from '@/lib/offlineMutation'
+import { decryptActivities, isPrivateActivity, statusActivityIds } from '@/lib/privacy'
 
 const ks = useKeystoreStore()
 const route = useRoute()
@@ -101,24 +94,24 @@ const router = useRouter()
 const id = route.params.id
 const status = ref(null)
 const showPrivate = ref(false)
-const authPending = ref(false)
+const allActivities = ref([])
 
+// Offered whenever the user has any private activity, not only when this
+// entry uses one, so the button itself does not give the entry away.
 const mightHavePrivate = computed(() =>
   status.value?.attachments?.some(a => a.encrypted_payload?.v === 2)
+    || allActivities.value.some(isPrivateActivity)
 )
-
-function togglePrivate() {
-  if (showPrivate.value) { showPrivate.value = false; return }
-  if (!ks.lockConfigured) { showPrivate.value = true; return }
-  authPending.value = true
-}
-
-function onAuthVerified() { authPending.value = false; showPrivate.value = true }
 const rawMoods = ref([])
 const rawActivities = ref([])
+const rawCategories = ref([])
 const rawProperties = ref([])
 const decryptedMoods = ref([])
-const decryptedActivities = ref([])
+const decryptedActivities = computed(() => {
+  if (!status.value) return []
+  const ids = statusActivityIds(status.value)
+  return allActivities.value.filter(a => ids.includes(a.id) && (showPrivate.value || !isPrivateActivity(a)))
+})
 const decryptedProperties = ref([])
 const loading = ref(true)
 
@@ -149,17 +142,13 @@ async function applyDecryption() {
   const [ds, dm, da, dp] = await Promise.all([
     ks.decrypt(status.value),
     ks.decryptAll(rawMoods.value),
-    ks.decryptAll(rawActivities.value),
+    decryptActivities(ks, rawActivities.value, rawCategories.value),
     ks.decryptAll(rawProperties.value),
   ])
   status.value = ds
   decryptedMoods.value = dm
   decryptedProperties.value = dp
-  const rawIds = ds.activity_ids
-  const ids = rawIds != null
-    ? (Array.isArray(rawIds) ? rawIds : JSON.parse(rawIds)).map(Number)
-    : (ds.activities ?? []).map(a => a.id)
-  decryptedActivities.value = da.filter(a => ids.includes(a.id))
+  allActivities.value = da
 }
 
 async function remove() {
@@ -171,15 +160,17 @@ async function remove() {
 watch(() => ks.dataKey, (key) => { if (key) applyDecryption() })
 
 onMounted(async () => {
-  const [s, m, a, p] = await Promise.all([
+  const [s, m, a, c, p] = await Promise.all([
     getStatus(id).catch(() => null).then(v => v ?? dbGet('statuses', Number(id))),
     dbGetAll('moods'),
     dbGetAll('activities'),
+    dbGetAll('activity_categories'),
     dbGetAll('properties'),
   ])
   status.value = s
   rawMoods.value = m
   rawActivities.value = a
+  rawCategories.value = c
   rawProperties.value = p
   await applyDecryption()
   loading.value = false

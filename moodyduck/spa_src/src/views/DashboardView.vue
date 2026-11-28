@@ -76,6 +76,7 @@ import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { getDashboard } from '@/api/mood'
 import { dbGetAll } from '@/lib/db'
+import { decryptActivities, isPrivateActivity, statusActivityIds } from '@/lib/privacy'
 import { useKeystoreStore } from '@/stores/keystore'
 import { usePluginsStore } from '@/stores/plugins'
 import { useSyncStore } from '@/stores/sync'
@@ -89,7 +90,28 @@ const stats = ref(null)
 const recent = ref([])
 const rawMoods = ref([])
 const rawActivities = ref([])
+const rawCategories = ref([])
 const rawStatuses = ref([])
+
+// Most frequent non-private activity over the last 7 days. Computed here
+// because entries keep their activity ids in the encrypted payload, so the
+// server neither sees them nor knows which activities are private.
+function topActivity(statuses, activityMap) {
+  const since = Date.now() - 7 * 86400000
+  const counts = {}
+  for (const st of statuses) {
+    if (new Date(st.timestamp).getTime() < since) continue
+    for (const id of new Set(statusActivityIds(st))) {
+      const a = activityMap[id]
+      if (!a || isPrivateActivity(a)) continue
+      counts[id] = (counts[id] ?? 0) + 1
+    }
+  }
+  const [topId, count] = Object.entries(counts).sort((x, y) => y[1] - x[1])[0] ?? []
+  if (topId == null) return null
+  const a = activityMap[topId]
+  return { id: a.id, count, name: a.name, icon: a.icon, color: a.color }
+}
 
 function fmtDate(ts) {
   return new Date(ts).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
@@ -98,7 +120,7 @@ function fmtDate(ts) {
 async function applyDecryption() {
   const [decryptedMoods, decryptedActivities, decryptedStatuses] = await Promise.all([
     ks.decryptAll(rawMoods.value),
-    ks.decryptAll(rawActivities.value),
+    decryptActivities(ks, rawActivities.value, rawCategories.value),
     ks.decryptAll(rawStatuses.value),
   ])
   const moodMap = Object.fromEntries(decryptedMoods.map(m => [m.id, m]))
@@ -119,23 +141,22 @@ async function applyDecryption() {
       const m = moodMap[s.closest_mood.id]
       if (m) s.closest_mood = { ...s.closest_mood, name: m.name, icon: m.icon, color: m.color }
     }
-    if (s.top_activity?.id) {
-      const a = activityMap[s.top_activity.id]
-      if (a) s.top_activity = { ...s.top_activity, name: a.name, icon: a.icon, color: a.color }
-    }
+    s.top_activity = topActivity(decryptedStatuses, activityMap)
     stats.value = s
   }
 }
 
 async function loadFromDB() {
-  const [ss, ms, as] = await Promise.all([
+  const [ss, ms, as, cs] = await Promise.all([
     dbGetAll('statuses'),
     dbGetAll('moods'),
     dbGetAll('activities'),
+    dbGetAll('activity_categories'),
   ])
   rawStatuses.value = ss.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
   rawMoods.value = ms
   rawActivities.value = as
+  rawCategories.value = cs
   await applyDecryption()
 }
 
@@ -145,7 +166,11 @@ watch(() => syncStore.revision, () => loadFromDB())
 onMounted(async () => {
   await Promise.all([
     loadFromDB().catch(() => {}),
-    getDashboard().then(s => { rawStats.value = s; stats.value = s }).catch(() => {}),
+    getDashboard().then(s => {
+      rawStats.value = s
+      stats.value = { ...s, top_activity: null }
+      return applyDecryption()
+    }).catch(() => {}),
   ])
 })
 </script>

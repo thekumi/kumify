@@ -2,6 +2,7 @@
     <div class="pb-nav">
         <TopBar title="Habits" :back="true">
         <template #actions>
+            <PrivateToggle v-if="hasPrivate" v-model="showPrivate" compact />
             <button type="button"
                     @click="openNew"
                     class="w-8 h-8 flex items-center justify-center rounded-full bg-amber-100 hover:bg-amber-200 transition-colors">
@@ -12,7 +13,7 @@
         <div v-if="loading" class="flex justify-center py-16">
             <div class="w-8 h-8 border-4 border-amber-200 border-t-amber-600 rounded-full animate-spin"></div>
         </div>
-        <div v-else-if="!habits.length"
+        <div v-else-if="!visibleHabits.length"
              class="flex flex-col items-center py-20 text-center px-6">
             <i class="ph ph-check-circle text-6xl text-stone-300 mb-4"></i>
             <p class="text-stone-500 font-medium">No habits defined yet</p>
@@ -23,7 +24,7 @@
             </button>
         </div>
         <ul v-else class="mx-4 mt-4 space-y-2">
-            <li v-for="h in habits"
+            <li v-for="h in visibleHabits"
                 :key="h.id"
                 class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4 flex items-center gap-3">
                 <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
@@ -33,7 +34,12 @@
                        class="text-xl"></i>
                 </div>
                 <div class="flex-1 min-w-0">
-                    <p class="font-medium text-stone-800 truncate">{{ activityOf(h)?.name ?? '—' }}</p>
+                    <p class="font-medium text-stone-800 truncate flex items-center gap-1.5">
+                        <span class="truncate">{{ activityOf(h)?.name ?? '—' }}</span>
+                        <i v-if="isPrivateHabit(h, activityMap)"
+                           class="ph ph-lock-simple text-amber-600 text-sm shrink-0"
+                           title="Private"></i>
+                    </p>
                     <p class="text-xs text-stone-300">
                         <span v-if="h.negative" class="text-rose-400">avoid ·</span>
                         <span v-if="h.goal && typeof h.goal === 'object'">{{ h.goal.target_count }}× {{ h.goal.period }}</span>
@@ -60,10 +66,10 @@
                 <h2 class="text-lg font-semibold text-stone-800">{{ sheet.id ? 'Edit Habit' : 'New Habit' }}</h2>
                 <div>
                     <p class="text-xs text-stone-400 mb-2">Activity</p>
-                    <div v-if="activities.length"
+                    <div v-if="pickerActivities.length"
                          class="max-h-44 overflow-y-auto rounded-xl border border-stone-100">
                         <div class="grid grid-cols-3 gap-2 p-2">
-                            <button v-for="a in activities"
+                            <button v-for="a in pickerActivities"
                                     :key="a.id"
                                     type="button"
                                     @click="sheet.activityId = a.id"
@@ -78,7 +84,7 @@
                             </button>
                         </div>
                     </div>
-                    <p v-else class="text-sm text-stone-400 py-2">
+                    <p v-else-if="!activities.length" class="text-sm text-stone-400 py-2">
                         <RouterLink to="/mood/settings/activities" class="text-amber-600 underline">Add activities</RouterLink> first.
                     </p>
                 </div>
@@ -88,6 +94,18 @@
                                v-model="sheet.negative"
                                class="rounded accent-rose-600" />
                         <span class="text-sm text-stone-600">Negative habit <span class="text-stone-400">(score for <em>not</em> doing it)</span></span>
+                    </label>
+                    <label class="flex items-center gap-2 select-none"
+                           :class="sheetActivityPrivate ? 'opacity-60' : 'cursor-pointer'">
+                        <input type="checkbox"
+                               :checked="sheet.private || sheetActivityPrivate"
+                               :disabled="sheetActivityPrivate"
+                               @change="sheet.private = $event.target.checked"
+                               class="rounded accent-amber-600" />
+                        <span class="text-sm text-stone-600">
+                            Private habit
+                            <span class="text-stone-400">{{ sheetActivityPrivate ? '(its activity or category is private)' : '(hidden until you unlock private items)' }}</span>
+                        </span>
                     </label>
                     <label class="flex items-center gap-2 cursor-pointer select-none">
                         <input type="checkbox"
@@ -139,9 +157,11 @@
     </div>
 </template>
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
+import PrivateToggle from '@/components/PrivateToggle.vue'
+import { decryptActivities, isPrivateActivity, isPrivateHabit } from '@/lib/privacy'
 import { useKeystoreStore } from '@/stores/keystore'
 import { createOrQueue, saveEncryptedOrQueue, deleteOrQueue } from '@/lib/offlineMutation'
 import { dbGetAll } from '@/lib/db'
@@ -151,24 +171,38 @@ const habits = ref([])
 const activities = ref([])
 const raw = ref([])
 const rawActivities = ref([])
+const rawCategories = ref([])
 const activityMap = ref({})
 const loading = ref(true)
 const sheet = ref(null)
 const sheetSaving = ref(false)
 const sheetError = ref('')
+const showPrivate = ref(false)
 
 function activityOf(h) { return activityMap.value[h.activity_id] ?? null }
 
+const hasPrivate = computed(() =>
+  activities.value.some(isPrivateActivity) || habits.value.some(h => isPrivateHabit(h, activityMap.value))
+)
+const visibleHabits = computed(() =>
+  showPrivate.value ? habits.value : habits.value.filter(h => !isPrivateHabit(h, activityMap.value))
+)
+// Keep the habit's current activity selectable even while private ones are hidden.
+const pickerActivities = computed(() =>
+  activities.value.filter(a => showPrivate.value || !isPrivateActivity(a) || a.id === sheet.value?.activityId)
+)
+const sheetActivityPrivate = computed(() => isPrivateActivity(activityMap.value[sheet.value?.activityId]))
+
 async function applyDecryption() {
   habits.value = await ks.decryptAll(raw.value)
-  activities.value = await ks.decryptAll(rawActivities.value)
+  activities.value = await decryptActivities(ks, rawActivities.value, rawCategories.value)
   activityMap.value = Object.fromEntries(activities.value.map(a => [a.id, a]))
 }
 
 watch(() => ks.dataKey, (key) => { if (key) applyDecryption() })
 
 function openNew() {
-  sheet.value = { activityId: null, negative: false, goalEnabled: false, goalPeriod: 'weekly', goalCount: 1 }
+  sheet.value = { activityId: null, negative: false, private: false, goalEnabled: false, goalPeriod: 'weekly', goalCount: 1 }
   sheetError.value = ''
 }
 
@@ -179,6 +213,7 @@ function openEdit(h) {
     id: h.id, _raw: rawHabit,
     activityId: h.activity_id ?? null,
     negative: !!h.negative,
+    private: !!h.private,
     goalEnabled: !!goal,
     goalPeriod: goal?.period ?? 'weekly',
     goalCount: goal?.target_count ?? 1,
@@ -194,8 +229,10 @@ async function saveHabit() {
     const payload = { activity_id: sheet.value.activityId }
     if (goal) payload.goal = goal
     if (sheet.value.negative) payload.negative = true
+    if (sheet.value.private) payload.private = true
     if (sheet.value.id) {
-      await saveEncryptedOrQueue('/habits/', sheet.value.id, payload, Object.keys(payload), sheet.value._raw, ks, 'habits')
+      // List every field so unticked options are removed from the stored payload.
+      await saveEncryptedOrQueue('/habits/', sheet.value.id, payload, ['activity_id', 'goal', 'negative', 'private'], sheet.value._raw, ks, 'habits')
     } else {
       await createOrQueue('/habits/', { encrypted_payload: await ks.encryptPayload(payload) }, 'habits')
     }
@@ -219,7 +256,7 @@ async function logHabit(h) {
 }
 
 onMounted(async () => {
-  ;[raw.value, rawActivities.value] = await Promise.all([dbGetAll('habits'), dbGetAll('activities')])
+  ;[raw.value, rawActivities.value, rawCategories.value] = await Promise.all([dbGetAll('habits'), dbGetAll('activities'), dbGetAll('activity_categories')])
   await applyDecryption()
   loading.value = false
 })

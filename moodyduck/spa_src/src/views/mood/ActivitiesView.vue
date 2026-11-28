@@ -2,6 +2,7 @@
     <div class="pb-nav">
         <TopBar title="Activities" :back="true">
         <template #actions>
+            <PrivateToggle v-if="hasPrivate" v-model="showPrivate" compact />
             <RouterLink to="/mood/settings/activities/new" class="w-8 h-8 flex items-center justify-center rounded-full bg-clay-100 hover:bg-clay-200 transition-colors">
             <i class="ph ph-plus text-clay-700"></i>
             </RouterLink>
@@ -17,7 +18,7 @@
             Manage categories
             <i class="ph ph-caret-right text-xs ml-auto text-stone-300"></i>
             </RouterLink>
-            <div v-if="!activities.length"
+            <div v-if="!visibleActivities.length"
                  class="bg-white rounded-2xl border border-stone-100 shadow-sm px-4 py-8 text-center text-stone-400 text-sm">
                 No activities yet.
             </div>
@@ -39,6 +40,9 @@
                                :style="a.color ? `color:${a.color}` : ''"
                                class="text-2xl shrink-0"></i>
                             <p class="flex-1 font-medium text-stone-800 truncate">{{ a.name || '—' }}</p>
+                            <i v-if="a.private"
+                               class="ph ph-lock-simple text-amber-600 shrink-0"
+                               title="Private"></i>
                             <span v-if="a.hidden" class="text-xs text-stone-400 font-medium shrink-0">disabled</span>
                             <RouterLink :to="`/mood/settings/activities/${a.id}/edit`" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-stone-100 transition-colors">
                             <i class="ph ph-pencil-simple text-stone-400"></i>
@@ -57,6 +61,8 @@ import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { useKeystoreStore } from '@/stores/keystore'
 import { dbGetAll } from '@/lib/db'
+import PrivateToggle from '@/components/PrivateToggle.vue'
+import { isPrivateActivity, withCategoryPrivacy } from '@/lib/privacy'
 
 const ks = useKeystoreStore()
 const activities = ref([])
@@ -64,10 +70,16 @@ const raw = ref([])
 const categories = ref([])
 const rawCategories = ref([])
 const loading = ref(true)
+const showPrivate = ref(false)
+
+const hasPrivate = computed(() => activities.value.some(isPrivateActivity))
+const visibleActivities = computed(() =>
+  showPrivate.value ? activities.value : activities.value.filter(a => !isPrivateActivity(a))
+)
 
 async function applyDecryption() {
-  activities.value = await ks.decryptAll(raw.value)
   categories.value = await ks.decryptAll(rawCategories.value)
+  activities.value = withCategoryPrivacy(await ks.decryptAll(raw.value), categories.value)
 }
 watch(() => ks.dataKey, (key) => { if (key) applyDecryption() })
 
@@ -75,7 +87,7 @@ const grouped = computed(() => {
   const catMap = Object.fromEntries(categories.value.map(c => [c.id, c]))
   const groups = {}
 
-  for (const a of activities.value) {
+  for (const a of visibleActivities.value) {
     const key = a.category ?? 'none'
     if (!groups[key]) {
       const cat = a.category ? catMap[a.category] : null

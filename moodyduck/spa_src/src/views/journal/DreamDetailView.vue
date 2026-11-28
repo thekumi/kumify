@@ -55,19 +55,10 @@
                  class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
                 <div class="flex items-center justify-between mb-3">
                     <p class="text-xs font-semibold text-stone-400 uppercase tracking-wider">Attachments</p>
-                    <button v-if="mightHavePrivate"
-                            type="button"
-                            @click="togglePrivate"
-                            class="flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border transition-colors"
-                            :class="showPrivate ? 'border-amber-300 bg-amber-50 text-amber-700' : 'border-stone-200 text-stone-400 hover:text-stone-600'">
-                        <i :class="showPrivate ? 'ph ph-lock-simple-open' : 'ph ph-lock-simple'"
-                           class="text-sm"></i>
-                        Private
-                    </button>
+                    <PrivateToggle v-if="mightHavePrivate" v-model="showPrivate" />
                 </div>
                 <MediaGallery :attachments="dream.attachments" :dataKey="ks.dataKey" :showPrivate="showPrivate" />
             </div>
-            <PrivateAuthModal :show="authPending" @verified="onAuthVerified" @cancel="authPending = false" />
             <button type="button"
                     @click="remove"
                     class="w-full py-3 rounded-xl border border-red-100 bg-red-50 text-red-600 text-sm font-medium hover:bg-red-100 transition-colors">
@@ -83,7 +74,7 @@ import { useRoute, useRouter } from 'vue-router'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import MediaGallery from '@/components/MediaGallery.vue'
-import PrivateAuthModal from '@/components/PrivateAuthModal.vue'
+import PrivateToggle from '@/components/PrivateToggle.vue'
 import { getDream } from '@/api/dreams'
 import { useKeystoreStore } from '@/stores/keystore'
 import { dbGetAll } from '@/lib/db'
@@ -95,19 +86,10 @@ const router = useRouter()
 const id = route.params.id
 const dream = ref(null)
 const showPrivate = ref(false)
-const authPending = ref(false)
 
 const mightHavePrivate = computed(() =>
   dream.value?.attachments?.some(a => a.encrypted_payload?.v === 2)
 )
-
-function togglePrivate() {
-  if (showPrivate.value) { showPrivate.value = false; return }
-  if (!ks.lockConfigured) { showPrivate.value = true; return }
-  authPending.value = true
-}
-
-function onAuthVerified() { authPending.value = false; showPrivate.value = true }
 const raw = ref(null)
 const rawMoods = ref([])
 const moodMap = ref({})

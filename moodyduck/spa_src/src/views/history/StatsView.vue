@@ -1,6 +1,10 @@
 <template>
     <div class="pb-nav">
-        <TopBar title="Statistics" :back="true" />
+        <TopBar title="Statistics" :back="true">
+        <template #actions>
+            <PrivateToggle v-if="hasPrivate" v-model="showPrivate" compact />
+        </template>
+        </TopBar>
         <div v-if="loading"
              class="flex flex-col items-center justify-center py-20 gap-3">
             <div class="w-8 h-8 border-4 border-stone-200 border-t-violet-500 rounded-full animate-spin"></div>
@@ -294,6 +298,8 @@ import {
 import 'chartjs-adapter-date-fns'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
+import PrivateToggle from '@/components/PrivateToggle.vue'
+import { decryptActivities, isPrivateHabit, privateActivityIds, statusActivityIds } from '@/lib/privacy'
 import { useKeystoreStore } from '@/stores/keystore'
 import { useSyncStore } from '@/stores/sync'
 import { dbGetAll } from '@/lib/db'
@@ -358,6 +364,27 @@ const calendarWeeks = computed(() =>
 )
 const rawHabits     = ref([])
 const allProperties = ref([])
+const showPrivate   = ref(false)
+
+const hiddenActivityIds = computed(() =>
+  showPrivate.value ? new Set() : privateActivityIds(Object.values(activityMap.value))
+)
+const hasPrivate = computed(() =>
+  privateActivityIds(Object.values(activityMap.value)).size > 0
+    || rawHabits.value.some(h => isPrivateHabit(h, activityMap.value))
+)
+const visibleHabits = computed(() =>
+  showPrivate.value ? rawHabits.value : rawHabits.value.filter(h => !isPrivateHabit(h, activityMap.value))
+)
+
+// Statuses with private activities stripped out, for the activity charts.
+// Entry counts and mood charts keep using the full set: the entries are not
+// private, only the activities on them.
+function withoutHiddenActivities(statuses) {
+  const hidden = hiddenActivityIds.value
+  if (!hidden.size) return statuses
+  return statuses.map(s => ({ ...s, activity_ids: statusActivityIds(s).filter(id => !hidden.has(id)) }))
+}
 
 // Calendar month labels
 
@@ -464,7 +491,7 @@ const timeOfDayChartData = computed(() => ({
 
 // Activity charts
 
-const activityData      = computed(() => activityFrequency(filteredStatuses.value, activityMap.value, 0, null))
+const activityData      = computed(() => activityFrequency(withoutHiddenActivities(filteredStatuses.value), activityMap.value, 0, null))
 const activityChartData = computed(() => ({
   labels: activityData.value.labels,
   datasets: [{ data: activityData.value.data, backgroundColor: '#0d9488aa', borderRadius: 4 }],
@@ -518,8 +545,8 @@ const weekdayMoodData = computed(() => ({
 // Habits
 
 const habitData = computed(() => {
-  if (yearMode.value) return habitCompletionRates(rawHabits.value, 0, null, filteredStatuses.value)
-  return habitCompletionRates(rawHabits.value, rangeDays.value, rangeEnd.value, allStatuses.value)
+  if (yearMode.value) return habitCompletionRates(visibleHabits.value, 0, null, filteredStatuses.value)
+  return habitCompletionRates(visibleHabits.value, rangeDays.value, rangeEnd.value, allStatuses.value)
 })
 
 // Properties
@@ -578,7 +605,7 @@ const moodByMonthData = computed(() => {
   }
 })
 
-const activitiesByMonthRaw  = computed(() => activitiesByMonth(filteredStatuses.value, activityMap.value))
+const activitiesByMonthRaw  = computed(() => activitiesByMonth(withoutHiddenActivities(filteredStatuses.value), activityMap.value))
 const activitiesByMonthData = computed(() => ({
   labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
   datasets: activitiesByMonthRaw.value.map((act, i) => ({
@@ -659,10 +686,11 @@ async function load() {
   if (!ks.dataKey) return
   loading.value = true
   try {
-    const [rawSt, rawMo, rawAc, rawDr, rawHab, rawProps] = await Promise.all([
+    const [rawSt, rawMo, rawAc, rawCat, rawDr, rawHab, rawProps] = await Promise.all([
       dbGetAll('statuses'),
       dbGetAll('moods'),
       dbGetAll('activities'),
+      dbGetAll('activity_categories'),
       dbGetAll('dreams'),
       dbGetAll('habits'),
       dbGetAll('properties'),
@@ -670,7 +698,7 @@ async function load() {
     const [statuses, moods, activities, dreams, habits, props] = await Promise.all([
       ks.decryptAll(rawSt),
       ks.decryptAll(rawMo),
-      ks.decryptAll(rawAc),
+      decryptActivities(ks, rawAc, rawCat),
       ks.decryptAll(rawDr),
       ks.decryptAll(rawHab),
       ks.decryptAll(rawProps),
