@@ -33,8 +33,8 @@ export const getStatusSources = (prefix='') => api.get(`/statuses/sources/?prefi
 
 export const getDashboard    = ()       => api.get('/stats/dashboard/')
 
-export async function uploadAttachment(statusId, file, dataKey, isPrivate = false, source = null) {
-  file = await prepareImageUpload(file)
+export async function uploadAttachment(statusId, file, dataKey, isPrivate = false, source = null, { reduce = true } = {}) {
+  if (reduce) file = await prepareImageUpload(file)
   const fileBytes = await file.arrayBuffer()
   const fileIv = crypto.getRandomValues(new Uint8Array(12))
   const encryptedFile = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: fileIv }, dataKey, fileBytes)

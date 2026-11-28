@@ -77,6 +77,7 @@ const routes = [
   { path: '/me/module-admin',   component: () => import('@/views/me/ModuleAdminView.vue') },
   { path: '/me/error-log',      component: () => import('@/views/me/ErrorLogView.vue') },
   { path: '/me/import/daylio',  component: () => import('@/views/me/ImportDaylioView.vue') },
+  { path: '/me/backup',         component: () => import('@/views/me/BackupView.vue') },
 ]
 
 const router = createRouter({

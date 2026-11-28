@@ -398,6 +398,9 @@ class CBTRecordSerializer(SyncFieldsMixin, serializers.ModelSerializer):
             "con_facts": {"required": False, "allow_null": True, "allow_blank": True},
             "realistic": {"required": False, "allow_null": True, "allow_blank": True},
             "outcome": {"required": False, "allow_null": True, "allow_blank": True},
+            # Legacy plaintext emotion rows; the SPA keeps emotions in the payload.
+            "emotions": {"required": False, "allow_empty": True},
+            "emotions_now": {"required": False, "allow_empty": True},
         }
 
 

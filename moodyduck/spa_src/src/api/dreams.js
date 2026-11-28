@@ -12,8 +12,8 @@ export const createDream  = (d)      => api.post('/dreams/', d)
 export const updateDream  = (id, d)  => api.patch(`/dreams/${id}/`, d)
 export const deleteDream  = (id)     => api.delete(`/dreams/${id}/`)
 
-export async function uploadDreamAttachment(dreamId, file, dataKey, isPrivate = false) {
-  file = await prepareImageUpload(file)
+export async function uploadDreamAttachment(dreamId, file, dataKey, isPrivate = false, { reduce = true } = {}) {
+  if (reduce) file = await prepareImageUpload(file)
   const fileBytes = await file.arrayBuffer()
   const fileIv = crypto.getRandomValues(new Uint8Array(12))
   const encryptedFile = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: fileIv }, dataKey, fileBytes)
