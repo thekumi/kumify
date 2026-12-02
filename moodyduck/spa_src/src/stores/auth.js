@@ -8,23 +8,19 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function init() {
     if (!isLoggedIn()) { ready.value = true; return }
-    try {
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 10000)
-      try {
-        user.value = await getMe(controller.signal)
-      } finally {
-        clearTimeout(timer)
-      }
-    } catch {
-      // Any failure (network error, server error, timeout) — trust the cached
-      // token so the keystore can boot from IndexedDB and the app works offline.
-      user.value = {}
-    }
-    if (user.value !== null) {
-      window.Android?.notifyLogin?.(localStorage.getItem('authToken') ?? '')
-    }
+    // Trust the stored token straight away, so the keystore boots from
+    // IndexedDB and the app opens without waiting on the network. The profile
+    // fills in once /me/ answers; a revoked token gets a 401 there, which the
+    // API client turns into a redirect to the login page.
+    user.value = {}
+    window.Android?.notifyLogin?.(localStorage.getItem('authToken') ?? '')
     ready.value = true
+    try {
+      const me = await getMe()
+      if (me) user.value = me
+    } catch {
+      // Offline or server error: keep the placeholder until the next start.
+    }
   }
 
   function logout() {

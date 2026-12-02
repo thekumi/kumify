@@ -1,4 +1,5 @@
 import { api } from './client'
+import { NAV_CACHE_KEYS } from '@/stores/plugins'
 
 export async function login(username, password) {
   const res = await fetch('/api/auth/token/', {
@@ -14,6 +15,7 @@ export async function login(username, password) {
 
 export function logout() {
   localStorage.removeItem('authToken')
+  for (const key of Object.values(NAV_CACHE_KEYS)) localStorage.removeItem(key)
 }
 
 export function isLoggedIn() {

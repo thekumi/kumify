@@ -6,6 +6,12 @@ export const CORE_TABS = [
   { to: '/me', label: 'Me',   icon: 'ph ph-user-circle' },
 ]
 
+// localStorage keys for the last server answers, used while offline.
+export const NAV_CACHE_KEYS = {
+  modules: 'moodyduck:nav:modules',
+  navOrder: 'moodyduck:nav:order',
+}
+
 export const usePluginsStore = defineStore('plugins', () => {
   const navItems    = ref([])
   const modules     = ref([])  // raw list from /api/modules/

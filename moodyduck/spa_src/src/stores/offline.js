@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { api } from '@/api/client'
+import { api, idempotencyHeaders, isNetworkError } from '@/api/client'
 import { dbPut as dataPut, dbDelete as dataDelete } from '@/lib/db'
 
 const DB_NAME = 'moodyduck-offline'
@@ -70,7 +70,9 @@ export const useOfflineStore = defineStore('offline', () => {
       try {
         const method = item.method ?? 'POST'
         if (method === 'POST') {
-          const result = await api.post(item.endpoint, item.payload)
+          // Items queued before idempotency keys existed have none.
+          const opts = item.idempotencyKey ? idempotencyHeaders(item.idempotencyKey) : undefined
+          const result = await api.post(item.endpoint, item.payload, opts)
           if (item.store && result) {
             await dataPut(item.store, result)
             if (item.tempId != null) await dataDelete(item.store, item.tempId)
@@ -84,7 +86,12 @@ export const useOfflineStore = defineStore('offline', () => {
         await dbDelete(item.localId)
         queue.value = queue.value.filter(q => q.localId !== item.localId)
       } catch (e) {
-        if (e instanceof TypeError) break
+        if (isNetworkError(e)) break
+        // The server got this create earlier and the record was deleted since;
+        // drop the local placeholder rather than leave it unsynced forever.
+        if (e.status === 410 && item.store && item.tempId != null) {
+          await dataDelete(item.store, item.tempId)
+        }
         await dbDelete(item.localId)
         queue.value = queue.value.filter(q => q.localId !== item.localId)
       }

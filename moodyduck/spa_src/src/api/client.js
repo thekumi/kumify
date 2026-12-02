@@ -1,5 +1,36 @@
 const BASE = '/api'
 
+// A request the network never answers (flaky mobile data, a server only
+// reachable over VPN) would otherwise hang until the OS gives up, which can
+// take minutes. Past this, treat the server as unreachable.
+export const REQUEST_TIMEOUT_MS = 15000
+
+const GATEWAY_STATUSES = new Set([502, 503, 504])
+
+// True when the server could not be reached, as opposed to it answering with
+// an error: no connection, a timeout, or a proxy reporting the backend down.
+// Callers use this to fall back to the offline queue and local data.
+export function isNetworkError(e) {
+  if (e instanceof TypeError) return true
+  if (e?.name === 'AbortError' || e?.name === 'TimeoutError') return true
+  return GATEWAY_STATUSES.has(e?.status)
+}
+
+// Sent with every create and reused by the offline queue's retries, so a
+// create that reached the server before the client gave up on it is not
+// applied twice: the server answers a repeated key with the original record.
+export function idempotencyHeaders(key) {
+  return { headers: { 'Idempotency-Key': key } }
+}
+
+async function readJson(res) {
+  try {
+    return await res.json()
+  } catch {
+    return null
+  }
+}
+
 function getToken() {
   return localStorage.getItem('authToken')
 }
@@ -16,7 +47,7 @@ async function request(method, path, body, opts = {}) {
     method,
     headers: getHeaders(opts.headers),
     body: body != null ? JSON.stringify(body) : undefined,
-    signal: opts.signal,
+    signal: opts.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   })
   if (res.status === 401) {
     localStorage.removeItem('authToken')
@@ -24,14 +55,13 @@ async function request(method, path, body, opts = {}) {
     return
   }
   if (res.status === 204) return null
-  const data = await res.json()
-  if (!res.ok) throw Object.assign(new Error('API error'), { data, status: res.status })
-  return data
+  if (!res.ok) throw Object.assign(new Error('API error'), { data: await readJson(res), status: res.status })
+  return res.json()
 }
 
 export const api = {
   get:    (path, opts)   => request('GET',    path, null, opts),
-  post:   (path, body)   => request('POST',   path, body),
+  post:   (path, body, opts) => request('POST', path, body, opts),
   patch:  (path, body)   => request('PATCH',  path, body),
   put:    (path, body)   => request('PUT',    path, body),
   delete: (path)         => request('DELETE', path),
@@ -48,7 +78,7 @@ export const api = {
     let syncTime = null
     let url = `${BASE}${path}`
     while (url) {
-      const res = await fetch(url, { headers: getHeaders() })
+      const res = await fetch(url, { headers: getHeaders(), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
       if (!res.ok) throw Object.assign(new Error('API error'), { status: res.status })
       if (syncTime === null) syncTime = res.headers.get('X-Sync-Time')
       const data = await res.json()

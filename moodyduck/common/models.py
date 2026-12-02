@@ -37,3 +37,26 @@ class ErrorLog(models.Model):
 
     def __str__(self):
         return f"{self.timestamp:%Y-%m-%d %H:%M} {self.exception_type}: {self.exception_value[:80]}"
+
+
+class IdempotencyKey(models.Model):
+    """Remembers which object a client-supplied ``Idempotency-Key`` created,
+    so a retried create returns that object instead of making a second one.
+    See ``moodyduck.common.idempotency``."""
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "key"], name="unique_idempotency_key_per_user"
+            )
+        ]
+        indexes = [models.Index(fields=["created_at"])]
+
+    user = models.ForeignKey(get_user_model(), on_delete=models.CASCADE)
+    key = models.CharField(max_length=64)
+    resource = models.CharField(max_length=100)
+    object_id = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.key} -> {self.resource}#{self.object_id}"

@@ -293,6 +293,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "moodyduck.common.tasks.prune_deletion_log",
         "schedule": crontab(hour="3", minute="0"),
     },
+    "prune-idempotency-keys": {
+        "task": "moodyduck.common.tasks.prune_idempotency_keys",
+        "schedule": crontab(hour="3", minute="15"),
+    },
 }
 
 # Web Push (VAPID)

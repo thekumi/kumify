@@ -11,7 +11,7 @@ import '@fontsource/inter/600.css'
 import '@fontsource/inter/700.css'
 import '@phosphor-icons/web/regular'
 import { isLoggedIn } from '@/api/auth'
-import { usePluginsStore } from '@/stores/plugins'
+import { usePluginsStore, NAV_CACHE_KEYS } from '@/stores/plugins'
 import { useKeystoreStore } from '@/stores/keystore'
 import { usePluginPermissionsStore } from '@/stores/pluginPermissions'
 import { useSyncStore } from '@/stores/sync'
@@ -38,6 +38,8 @@ app.use(pinia)
 app.use(router)
 
 const pluginsStore = usePluginsStore(pinia)
+
+const NAV_FETCH_TIMEOUT_MS = 5000
 
 const _keystoreCapability = {
   get status() { return useKeystoreStore(pinia).status },
@@ -79,18 +81,37 @@ function _makeRequestKeystore(slug, pluginName) {
   })
 }
 
+// Nav metadata is small and changes rarely, so the last good answer is kept
+// and used whenever the server can't be reached; otherwise only Home and Me
+// would show while offline.
+async function fetchNavData(path, storageKey, headers) {
+  try {
+    const res = await fetch(path, { headers, signal: AbortSignal.timeout(NAV_FETCH_TIMEOUT_MS) })
+    if (res.ok) {
+      const data = await res.json()
+      localStorage.setItem(storageKey, JSON.stringify(data))
+      return data
+    }
+  } catch { /* fall back to the stored copy */ }
+  try {
+    return JSON.parse(localStorage.getItem(storageKey))
+  } catch {
+    return null
+  }
+}
+
 async function loadPlugins() {
   if (!isLoggedIn()) return
   const headers = { Authorization: `Token ${localStorage.getItem('authToken')}` }
 
-  let modules = []
-  try {
-    const res = await fetch('/api/modules/', { headers })
-    if (res.ok) modules = await res.json()
-  } catch { /* non-fatal */ }
+  const [modules, navOrder] = await Promise.all([
+    fetchNavData('/api/modules/', NAV_CACHE_KEYS.modules, headers).then(m => m ?? []),
+    fetchNavData('/api/nav-order/', NAV_CACHE_KEYS.navOrder, headers),
+  ])
 
   pluginsStore.setModules(modules)
   pluginsStore.setVisibility(modules)
+  if (navOrder) pluginsStore.setNavOrder(navOrder)
 
   for (const mod of modules) {
     if (!mod.bundle_url && mod.nav_path && mod.name) {
@@ -112,11 +133,6 @@ async function loadPlugins() {
       console.warn(`Failed to load plugin bundle for ${mod.slug}:`, e)
     }
   }
-
-  try {
-    const res = await fetch('/api/nav-order/', { headers })
-    if (res.ok) pluginsStore.setNavOrder(await res.json())
-  } catch { /* non-fatal */ }
 }
 
 let pluginsLoaded = false

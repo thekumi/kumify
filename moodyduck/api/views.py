@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 
 from moodyduck.cbt.models import ThoughtRecord
 from moodyduck.common.helpers import get_upload_path
+from moodyduck.common.idempotency import IdempotentCreateMixin
 from moodyduck.common.models import DeletionLog, ErrorLog
 from moodyduck.common.sync import (
     SYNC_TIME_HEADER,
@@ -770,7 +771,7 @@ class EmergencyAccessLogViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class PersonViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class PersonViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = PersonSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -781,7 +782,7 @@ class PersonViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class MoodViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class MoodViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = MoodSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -792,7 +793,9 @@ class MoodViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class ActivityCategoryViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class ActivityCategoryViewSet(
+    IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet
+):
     serializer_class = ActivityCategorySerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -803,7 +806,7 @@ class ActivityCategoryViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class ActivityViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class ActivityViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = ActivitySerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -817,7 +820,7 @@ class ActivityViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class StatusViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class StatusViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = StatusSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -924,7 +927,9 @@ class StatusViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class CustomPropertyViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class CustomPropertyViewSet(
+    IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet
+):
     serializer_class = CustomPropertySerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -935,7 +940,7 @@ class CustomPropertyViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class HabitViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class HabitViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = HabitSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -946,7 +951,9 @@ class HabitViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class HealthParameterViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class HealthParameterViewSet(
+    IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet
+):
     serializer_class = HealthParameterSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -957,7 +964,7 @@ class HealthParameterViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class HealthLogViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class HealthLogViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = HealthLogSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -973,7 +980,9 @@ class HealthLogViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class VaccinationViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class VaccinationViewSet(
+    IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet
+):
     serializer_class = VaccinationSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -984,7 +993,7 @@ class VaccinationViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class CBTRecordViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class CBTRecordViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = CBTRecordSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -995,7 +1004,7 @@ class CBTRecordViewSet(SinceFilterMixin, viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class DreamViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class DreamViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = DreamSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -1223,7 +1232,7 @@ class DashboardStatsView(APIView):
         )
 
 
-class MedicationViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class MedicationViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = MedicationSerializer
     permission_classes = [permissions.IsAuthenticated]
 

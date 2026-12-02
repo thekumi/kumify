@@ -12,6 +12,7 @@ import {
   unwrapUserPrivateKey,
 } from '@/keystore/userkey'
 import { apiFetch } from '@/keystore/util'
+import { isNetworkError } from '@/api/client'
 import { runScrub } from '@/keystore/scrub'
 import { wrapDataKeyForLock, unwrapDataKeyFromLock } from '@/keystore/lock'
 
@@ -197,29 +198,20 @@ export const useKeystoreStore = defineStore('keystore', () => {
       }
 
       let key
-      if (record.data_key) {
-        // Cached key — verify the device still exists on the server.
-        // If not (server reset, different install), re-register transparently.
-        // Skip verification when offline: trust the cached key.
-        try {
-          const check = await apiFetch('GET', `/api/devices/${record.device_id}/`)
-          if (!check.ok) {
-            const newRecord = await _registerDevice()
-            await _wrapAndRegister(newRecord, record.data_key)
-            newRecord.data_key = record.data_key
-            await putDeviceRecord(newRecord)
-            record = newRecord
-            myDeviceId.value = record.device_id
-          }
-        } catch (e) {
-          if (!(e instanceof TypeError)) throw e
-        }
+      const cachedKey = !!record.data_key
+      if (cachedKey) {
+        // Trust the cached key and finish booting without the network, so the
+        // app works offline even when requests hang instead of failing fast.
+        // The server-side checks run afterwards in _checkWithServer().
         key = record.data_key
       } else {
         const deviceRes = await apiFetch('GET', `/api/devices/${record.device_id}/`)
         if (deviceRes.ok) {
           const deviceState = await deviceRes.json()
           key = await _obtainDataKey(record, deviceState)
+        } else if (deviceRes.status !== 404) {
+          // Expired token or server trouble: says nothing about the device.
+          throw new Error(`Device lookup failed with status ${deviceRes.status}`)
         } else {
           // Stale IndexedDB entry — clear it and start fresh
           await clearDeviceRecord()
@@ -254,47 +246,73 @@ export const useKeystoreStore = defineStore('keystore', () => {
       dataKey.value = key
       _triggerStaging(key)
 
-      if (key) {
-        let userKey
-        if (record.user_private_key) {
-          userKey = record.user_private_key
-        } else {
-          try {
-            const res = await apiFetch('GET', '/api/userkeypair/')
-            if (res.ok) {
-              const { encrypted_private_key } = await res.json()
-              userKey = await unwrapUserPrivateKey(encrypted_private_key, key)
-            } else if (res.status === 404) {
-              const kp = await generateUserKeyPair()
-              const pubB64 = await exportUserPublicKey(kp.publicKey)
-              const encPriv = await wrapUserPrivateKey(kp.privateKey, key)
-              const createRes = await apiFetch('POST', '/api/userkeypair/', {
-                public_key: pubB64,
-                encrypted_private_key: encPriv,
-              })
-              if (createRes.ok) userKey = await unwrapUserPrivateKey(encPriv, key)
-            }
-            if (userKey) {
-              record = { ...record, user_private_key: userKey }
-              await putDeviceRecord(record)
-            }
-          } catch (e) {
-            if (!(e instanceof TypeError)) throw e
-            // Offline and no cached user key — continue without it
-          }
-        }
-        userPrivateKey.value = userKey
-
-      }
+      if (key && record.user_private_key) userPrivateKey.value = record.user_private_key
 
       if (status.value === 'booting') {
         _setupAutoLock()
         status.value = 'ready'
       }
+
+      if (key) {
+        _checkWithServer(record, key, { verifyDevice: cachedKey })
+          .catch(e => {
+            if (!isNetworkError(e)) console.warn('[keystore] Background check failed:', e)
+          })
+      }
     } catch (e) {
       console.error('[keystore] Boot failed:', e)
       if (status.value === 'booting') status.value = 'failed'
     }
+  }
+
+  // Runs after boot without blocking it. When the key came from IndexedDB,
+  // confirms the device still exists on the server and re-registers it if not
+  // (server reset, different install). Then fetches or creates the user key
+  // pair if this device has none cached. A network failure just leaves things
+  // as they are until the next boot.
+  async function _checkWithServer(record, key, { verifyDevice }) {
+    if (verifyDevice) {
+      const check = await apiFetch('GET', `/api/devices/${record.device_id}/`)
+      if (check.status === 404) {
+        // Start from the stored record rather than the boot-time copy, so a
+        // lock PIN set in the meantime survives the re-registration.
+        const current = await getDeviceRecord()
+        const fresh = await _registerDevice()
+        await _wrapAndRegister(fresh, key)
+        record = {
+          ...current,
+          device_id: fresh.device_id,
+          private_key: fresh.private_key,
+          public_key_b64: fresh.public_key_b64,
+        }
+        await putDeviceRecord(record)
+        myDeviceId.value = record.device_id
+      }
+    }
+
+    if (record.user_private_key) return
+    let userKey
+    const res = await apiFetch('GET', '/api/userkeypair/')
+    if (res.ok) {
+      const { encrypted_private_key } = await res.json()
+      userKey = await unwrapUserPrivateKey(encrypted_private_key, key)
+    } else if (res.status === 404) {
+      const kp = await generateUserKeyPair()
+      const pubB64 = await exportUserPublicKey(kp.publicKey)
+      const encPriv = await wrapUserPrivateKey(kp.privateKey, key)
+      const createRes = await apiFetch('POST', '/api/userkeypair/', {
+        public_key: pubB64,
+        encrypted_private_key: encPriv,
+      })
+      if (createRes.ok) userKey = await unwrapUserPrivateKey(encPriv, key)
+    }
+    if (!userKey) return
+    // Re-read the record: a lock PIN may have been set while this ran.
+    const current = await getDeviceRecord()
+    if (current?.device_id === record.device_id) {
+      await putDeviceRecord({ ...current, user_private_key: userKey })
+    }
+    if (dataKey.value === key) userPrivateKey.value = userKey
   }
 
   // Called by the passphrase modal when the user submits a passphrase.

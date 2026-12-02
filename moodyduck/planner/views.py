@@ -3,6 +3,7 @@ from rest_framework import permissions, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from moodyduck.common.idempotency import IdempotentCreateMixin
 from moodyduck.common.sync import SinceFilterMixin
 
 from .models import CalendarEvent, Task, TaskList, UserCalendar
@@ -35,7 +36,9 @@ class UserCalendarViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class CalendarEventViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class CalendarEventViewSet(
+    IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet
+):
     serializer_class = CalendarEventSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -74,7 +77,7 @@ class TaskListViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class TaskViewSet(SinceFilterMixin, viewsets.ModelViewSet):
+class TaskViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
     serializer_class = TaskSerializer
     permission_classes = [permissions.IsAuthenticated]
 

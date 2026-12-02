@@ -17,14 +17,39 @@ registerRoute(
   new NavigationRoute(createHandlerBoundToURL('/static/spa/index.html'), { denylist })
 )
 
+// Incremental sync requests carry a fresh ?since= cursor (or an ?ids= batch)
+// every time, so a cached copy is never matched again, and their data already
+// lands in IndexedDB. Caching them only pushed the entries offline mode needs
+// out of the size-capped cache, so they go straight to the network.
+function isSyncRequest(url) {
+  return url.searchParams.has('since') || url.searchParams.has('ids')
+}
+
 registerRoute(
-  ({ url }) => url.pathname.startsWith('/api/'),
+  ({ url }) => url.pathname.startsWith('/api/') && !isSyncRequest(url),
   new NetworkFirst({
     cacheName: 'api-cache',
     networkTimeoutSeconds: 3,
     plugins: [
       new CacheableResponsePlugin({ statuses: [0, 200] }),
       new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 7 * 24 * 60 * 60 }),
+    ],
+  })
+)
+
+// Plugin bundles are served from /static/ outside the precached SPA build, so
+// keep a copy of each for when the server can't be reached.
+registerRoute(
+  ({ url, request }) => url.origin === self.location.origin
+    && url.pathname.startsWith('/static/')
+    && !url.pathname.startsWith('/static/spa/')
+    && request.destination === 'script',
+  new NetworkFirst({
+    cacheName: 'plugin-cache',
+    networkTimeoutSeconds: 3,
+    plugins: [
+      new CacheableResponsePlugin({ statuses: [200] }),
+      new ExpirationPlugin({ maxEntries: 50 }),
     ],
   })
 )
