@@ -8,7 +8,7 @@
                      :src="loaded[item.id].blobUrl"
                      alt=""
                      class="w-full h-full object-cover cursor-pointer hover:opacity-90 transition-opacity"
-                     @click="lightbox = item" />
+                     @click="viewerId = item.id" />
                 <div v-else class="w-full h-full flex items-center justify-center">
                     <div class="w-5 h-5 border-2 border-stone-300 border-t-stone-500 rounded-full animate-spin"></div>
                 </div>
@@ -38,26 +38,13 @@
                 </button>
             </div>
         </div>
-        <Teleport to="body">
-        <div v-if="lightbox"
-             class="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
-             @click="lightbox = null">
-            <img :src="loaded[lightbox.id]?.blobUrl"
-                 alt=""
-                 class="max-w-full max-h-full rounded-lg object-contain"
-                 @click.stop />
-            <button type="button"
-                    @click="lightbox = null"
-                    class="absolute top-4 right-4 w-9 h-9 bg-white/20 hover:bg-white/30 rounded-full flex items-center justify-center">
-                <i class="ph ph-x text-white text-lg"></i>
-            </button>
-        </div>
-        </Teleport>
+        <ImageViewer v-if="viewerIndex >= 0" :sources="viewerSources" v-model:index="viewerIndex" @close="viewerId = null" />
     </div>
 </template>
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { b64decode } from '@/keystore/util'
+import ImageViewer from '@/components/ImageViewer.vue'
 
 const props = defineProps({
   attachments: { type: Array, default: () => [] },
@@ -70,7 +57,9 @@ const emit = defineEmits(['delete'])
 
 // id -> { blobUrl, mime, private }
 const loaded = ref({})
-const lightbox = ref(null)
+// Tracked by id rather than position so the viewer stays on the same image
+// when the list changes underneath it.
+const viewerId = ref(null)
 const blobsToRevoke = []
 
 async function decryptMeta(ep, dataKey) {
@@ -134,6 +123,12 @@ const visible = computed(() =>
 )
 const imageItems = computed(() => visible.value.filter(a => (loaded.value[a.id]?.mime ?? guessMime(a.name)).startsWith('image/')))
 const otherItems = computed(() => visible.value.filter(a => !(loaded.value[a.id]?.mime ?? guessMime(a.name)).startsWith('image/')))
+
+const viewerSources = computed(() => imageItems.value.map(a => loaded.value[a.id]?.blobUrl ?? null))
+const viewerIndex = computed({
+  get: () => imageItems.value.findIndex(a => a.id === viewerId.value),
+  set: i => { viewerId.value = imageItems.value[i]?.id ?? null },
+})
 
 watch(
   [() => props.attachments, () => props.dataKey],

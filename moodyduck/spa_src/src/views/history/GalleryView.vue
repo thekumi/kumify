@@ -104,27 +104,15 @@
                 </div>
             </div>
         </template>
-        <!-- Lightbox -->
-        <Teleport to="body">
-        <div v-if="lightbox"
-             class="fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-center p-4"
-             @click="lightbox = null">
-            <img :src="loaded[lightbox.attachment.id]?.blobUrl"
-                 alt=""
-                 class="max-w-full max-h-[80vh] rounded-lg object-contain"
-                 @click.stop />
-            <p class="mt-2 text-white/50 text-xs">{{ formatDate(lightbox.timestamp) }}</p>
-            <RouterLink :to="lightbox.sourceUrl" @click="lightbox = null" class="mt-1 text-white/70 hover:text-white text-sm flex items-center gap-1.5">
-            <i :class="lightbox.sourceType === 'dream' ? 'ph ph-moon-stars' : 'ph ph-smiley'"></i>
+        <ImageViewer v-if="viewerIndex >= 0" :sources="viewerSources" v-model:index="viewerIndex" @close="viewerId = null">
+        <template #footer="{ index }">
+            <p class="text-white/50 text-xs">{{ formatDate(viewerItems[index].timestamp) }}</p>
+            <RouterLink :to="viewerItems[index].sourceUrl" @click="viewerId = null" class="mt-1 text-white/70 hover:text-white text-sm flex items-center gap-1.5">
+            <i :class="viewerItems[index].sourceType === 'dream' ? 'ph ph-moon-stars' : 'ph ph-smiley'"></i>
             View source entry
             </RouterLink>
-            <button type="button"
-                    @click="lightbox = null"
-                    class="absolute top-4 right-4 w-9 h-9 bg-white/20 hover:bg-white/30 rounded-full flex items-center justify-center">
-                <i class="ph ph-x text-white text-lg"></i>
-            </button>
-        </div>
-        </Teleport>
+        </template>
+        </ImageViewer>
         <BottomNav />
     </div>
 </template>
@@ -133,6 +121,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import PrivateToggle from '@/components/PrivateToggle.vue'
+import ImageViewer from '@/components/ImageViewer.vue'
 import { useKeystoreStore } from '@/stores/keystore'
 import { useSyncStore } from '@/stores/sync'
 import { dbGetAll } from '@/lib/db'
@@ -144,7 +133,9 @@ const loading = ref(true)
 const typeFilter = ref('all')
 const sortMode = ref('newest')
 const showPrivate = ref(false)
-const lightbox = ref(null)
+// Tracked by id rather than position so the viewer stays on the same image
+// when the list is rebuilt after a sync.
+const viewerId = ref(null)
 const activeMonthIdx = ref(0)
 
 // Module-level cache: blob URLs survive component remounts within the session.
@@ -258,7 +249,15 @@ const groupedItems = computed(() => {
   return [{ label: activeLabel, images: monthItems.filter(isImage), files: monthItems.filter(i => !isImage(i)) }]
 })
 
-function openLightbox(item) { lightbox.value = item }
+// The viewer pages through the images in the order the grid shows them.
+const viewerItems = computed(() => groupedItems.value.flatMap(g => g.images))
+const viewerSources = computed(() => viewerItems.value.map(i => loaded.value[i.attachment.id]?.blobUrl ?? null))
+const viewerIndex = computed({
+  get: () => viewerItems.value.findIndex(i => i.attachment.id === viewerId.value),
+  set: i => { viewerId.value = viewerItems.value[i]?.attachment.id ?? null },
+})
+
+function openLightbox(item) { viewerId.value = item.attachment.id }
 
 async function load() {
   if (!ks.dataKey) return
