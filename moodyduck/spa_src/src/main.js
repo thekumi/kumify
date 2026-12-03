@@ -24,10 +24,13 @@ import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  import('@/lib/swUpdate').then(({ watchForUpdate }) => {
+  import('@/lib/swUpdate').then(({ watchForUpdate, checkForUpdate }) => {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js', { scope: '/' })
-        .then(reg => watchForUpdate(reg))
+        .then((reg) => {
+          watchForUpdate(reg)
+          checkForUpdate({ atStart: true })
+        })
         .catch(err => console.warn('SW registration failed:', err))
     })
   })
@@ -61,6 +64,9 @@ window.__moodyduck = {
   // nowhere left to go so the app can exit. Plugins can use all three.
   back,
   navigation: { back, leave, useBackHandler },
+  // Called by the Android app when it resumes after a while. Never reloads:
+  // a new version is announced in the update banner for the user to apply.
+  checkForUpdate: () => import('@/lib/swUpdate').then(m => m.checkForUpdate()),
 }
 
 function _makeRequestKeystore(slug, pluginName) {
