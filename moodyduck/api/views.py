@@ -31,6 +31,7 @@ from moodyduck.common.sync import (
     parse_dt,
     touch,
 )
+from moodyduck.common.version import get_version
 from moodyduck.dreams.models import Dream, DreamMedia, Theme
 from moodyduck.friends.models import Person
 from moodyduck.gpslog.models import GPSPoint
@@ -184,6 +185,7 @@ class ServerInfoView(View):
                 "registration_open": django_settings.REGISTRATION_OPEN,
                 "require_approval": django_settings.REGISTRATION_REQUIRE_APPROVAL,
                 "require_reason": django_settings.REGISTRATION_REQUIRE_REASON,
+                "version": get_version(),
             }
         )
 

@@ -76,23 +76,41 @@
                     class="w-full py-3.5 rounded-2xl border border-red-100 bg-white text-red-600 text-sm font-semibold hover:bg-red-50 transition-colors">
                 Sign out
             </button>
+            <!-- Versions, for bug reports. Selectable so they can be copied. -->
+            <p class="text-center text-xs text-stone-400 select-text pt-1">
+                MoodyDuck {{ spaVersion }}
+                <template v-if="serverVersion && serverVersion !== spaVersion"> · Server {{ serverVersion }}</template>
+                <template v-if="appVersion"> · Android app {{ appVersion }}</template>
+            </p>
         </div>
         <BottomNav />
     </div>
 </template>
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { useAuthStore } from '@/stores/auth'
 import { getReduceImages, setReduceImages } from '@/lib/imageResize'
 import { useSyncStore } from '@/stores/sync'
+import { getServerInfo } from '@/api/auth'
+import { spaVersion, androidAppVersion } from '@/lib/version'
 
 const auth = useAuthStore()
 const router = useRouter()
 const sync = useSyncStore()
 const syncing = computed(() => sync.syncing)
+
+const appVersion = androidAppVersion()
+// Shown only when it differs from the SPA's, i.e. an update hasn't been
+// applied yet.
+const serverVersion = ref(null)
+onMounted(async () => {
+  try {
+    serverVersion.value = (await getServerInfo()).version ?? null
+  } catch { /* offline */ }
+})
 
 const links = [
   { to: '/me/profile',    label: 'Profile',              icon: 'ph ph-identification-card', bg: 'bg-clay-100',   color: 'text-clay-600' },

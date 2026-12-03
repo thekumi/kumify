@@ -1,7 +1,19 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 import { VitePWA } from 'vite-plugin-pwa'
+
+// The release version from pyproject.toml, baked into the build so the app
+// can show which version is actually running.
+function appVersion() {
+  try {
+    const pyproject = readFileSync(new URL('../../pyproject.toml', import.meta.url), 'utf8')
+    return pyproject.match(/^version\s*=\s*"([^"]+)"/m)?.[1] ?? 'dev'
+  } catch {
+    return 'dev'
+  }
+}
 
 export default defineConfig({
   plugins: [
@@ -33,6 +45,9 @@ export default defineConfig({
     }),
   ],
   base: '/static/spa/',
+  define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion()),
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
