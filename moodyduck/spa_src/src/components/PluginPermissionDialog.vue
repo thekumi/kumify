@@ -35,9 +35,12 @@
 </template>
 <script setup>
 import { ref } from 'vue'
+import { useBackHandler } from '@/lib/navigation'
 import { usePluginPermissionsStore } from '@/stores/pluginPermissions'
 
 const store = usePluginPermissionsStore()
+// Back declines this once, like dismissing the prompt; it is asked again next time.
+useBackHandler(() => store.pending, () => store.pending.deny(false))
 const remember = ref(false)
 
 function grant() {

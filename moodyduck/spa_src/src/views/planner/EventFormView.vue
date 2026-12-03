@@ -95,7 +95,8 @@
 </template>
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { useKeystoreStore } from '@/stores/keystore'
@@ -106,7 +107,6 @@ import { createEvent, updateEvent, deleteEvent } from '@/api/planner'
 const ks = useKeystoreStore()
 const plannerStore = usePlannerStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id ?? null
 
 const DOW_OPTIONS = [
@@ -246,7 +246,7 @@ async function save() {
       result = await createEvent(body)
     }
     if (result) await dbPut('calendar_events', result)
-    router.push('/planner')
+    leave('/planner')
   } catch (e) {
     error.value = e?.data?.detail ?? 'Failed to save event.'
   } finally {
@@ -258,6 +258,6 @@ async function remove() {
   if (!confirm('Delete this event?')) return
   await deleteEvent(id)
   await dbDelete('calendar_events', id)
-  router.push('/planner')
+  leave('/planner')
 }
 </script>

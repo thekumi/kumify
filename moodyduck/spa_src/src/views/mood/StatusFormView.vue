@@ -191,7 +191,8 @@
 </template>
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import MediaGallery from '@/components/MediaGallery.vue'
@@ -204,7 +205,6 @@ import { dbGet, dbGetAll, dbPut } from '@/lib/db'
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const isEdit = !!id
 
@@ -367,7 +367,7 @@ async function save() {
       const encrypted_payload = await ks.encryptPayload(toEncrypt)
       const result = await updateOrQueue('/statuses/', id, { encrypted_payload, mood: null, activity_ids: [], timestamp: isoTimestamp }, 'statuses', rawStatus)
       if (!result._pending) await uploadPending(result.id)
-      router.push(`/mood/${result.id}`)
+      leave(`/mood/${result.id}`)
     } else {
       const createPayload = Object.keys(toEncrypt).length
         ? { encrypted_payload: await ks.encryptPayload(toEncrypt) }
@@ -375,7 +375,7 @@ async function save() {
       createPayload.timestamp = isoTimestamp
       const result = await createOrQueue('/statuses/', createPayload, 'statuses')
       if (!result._pending) await uploadPending(result.id)
-      router.push(result._pending ? '/mood' : `/mood/${result.id}`)
+      leave(result._pending ? '/mood' : `/mood/${result.id}`)
     }
   } catch {
     error.value = 'Could not save. Please try again.'

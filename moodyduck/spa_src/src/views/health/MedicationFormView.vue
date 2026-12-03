@@ -189,7 +189,8 @@
 </template>
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { useKeystoreStore } from '@/stores/keystore'
@@ -227,7 +228,6 @@ const END_TYPES = [
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 
 const today = new Date().toISOString().slice(0, 10)
@@ -349,7 +349,7 @@ async function save() {
     } else {
       await createOrQueue('/health/medications/', { encrypted_payload }, 'medications')
     }
-    router.push('/health/medications')
+    leave('/health/medications')
   } catch {
     error.value = 'Could not save.'
   } finally {
@@ -360,7 +360,7 @@ async function save() {
 async function remove() {
   if (!confirm('Delete this medication?')) return
   await deleteOrQueue('/health/medications/', id, 'medications')
-  router.push('/health/medications')
+  leave('/health/medications')
 }
 
 onMounted(async () => {

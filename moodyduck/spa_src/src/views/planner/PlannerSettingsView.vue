@@ -153,6 +153,7 @@
 </template>
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useBackHandler } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { useKeystoreStore } from '@/stores/keystore'
@@ -170,6 +171,9 @@ const calendarForm = ref({ name: '', color: '#4A90D9', sync_to_system: false })
 
 const showNewTaskList = ref(false)
 const editingTaskList = ref(null)
+
+useBackHandler(() => showNewCalendar.value || editingCalendar.value, () => closeCalendarSheet())
+useBackHandler(() => showNewTaskList.value || editingTaskList.value, () => closeTaskListSheet())
 const taskListForm = ref({ name: '', color: '#4A90D9' })
 
 const savingSheet = ref(false)

@@ -4,7 +4,7 @@
         <div class="flex items-center h-14 px-4 gap-3">
             <button type="button"
                     v-if="back"
-                    @click="router.back()"
+                    @click="goBack()"
                     class="w-8 h-8 flex items-center justify-center -ml-1 rounded-full hover:bg-stone-100 transition-colors">
                 <i class="ph ph-arrow-left text-xl text-stone-600"></i>
             </button>
@@ -14,12 +14,10 @@
     </header>
 </template>
 <script setup>
-import { useRouter } from 'vue-router'
+import { back as goBack } from '@/lib/navigation'
 
 defineProps({
   title: { type: String, required: true },
   back: { type: Boolean, default: false },
 })
-
-const router = useRouter()
 </script>

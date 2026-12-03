@@ -86,7 +86,8 @@
 </template>
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import IconPicker from '@/components/IconPicker.vue'
@@ -98,7 +99,6 @@ import { dbGet, dbGetAll } from '@/lib/db'
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const form = ref({ name: '', icon: 'ph ph-check', color: '#488460', category: null, hidden: false, private: false })
 const categories = ref([])
@@ -131,7 +131,7 @@ async function save() {
       if (form.value.private) toEncrypt.private = true
       await createOrQueue('/activities/', { category: form.value.category, encrypted_payload: await ks.encryptPayload(toEncrypt) }, 'activities')
     }
-    router.push('/mood/settings/activities')
+    leave('/mood/settings/activities')
   } catch { error.value = 'Could not save.' }
   finally { saving.value = false }
 }
@@ -139,7 +139,7 @@ async function save() {
 async function remove() {
   if (!confirm('Delete this activity?')) return
   await deleteOrQueue('/activities/', id, 'activities')
-  router.push('/mood/settings/activities')
+  leave('/mood/settings/activities')
 }
 
 onMounted(async () => {

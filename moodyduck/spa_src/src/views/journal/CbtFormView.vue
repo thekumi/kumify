@@ -38,7 +38,8 @@
 </template>
 <script setup>
 import { ref, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { getRecord } from '@/api/cbt'
@@ -48,7 +49,6 @@ import { dbGet } from '@/lib/db'
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const form = ref({ title: '', situation: '', thoughts: '' })
 const saving = ref(false)
@@ -71,7 +71,7 @@ async function save() {
   try {
     if (id) {
       const result = await saveEncryptedOrQueue('/cbt/records/', id, { ...form.value, ...hiddenFields }, ALL_ENCRYPTED_FIELDS, rawRecord, ks, 'cbt_records')
-      router.push(`/journal/cbt/${result.id}`)
+      leave(`/journal/cbt/${result.id}`)
     } else {
       const toEncrypt = {}
       if (form.value.title) toEncrypt.title = form.value.title
@@ -81,7 +81,7 @@ async function save() {
         ? { encrypted_payload: await ks.encryptPayload(toEncrypt) }
         : {}
       const result = await createOrQueue('/cbt/records/', createPayload, 'cbt_records')
-      router.push(result._pending ? '/journal/cbt' : `/journal/cbt/${result.id}`)
+      leave(result._pending ? '/journal/cbt' : `/journal/cbt/${result.id}`)
     }
   } catch { error.value = 'Could not save.' }
   finally { saving.value = false }

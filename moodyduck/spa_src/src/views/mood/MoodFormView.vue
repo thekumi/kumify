@@ -53,7 +53,8 @@
 </template>
 <script setup>
 import { ref, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import IconPicker from '@/components/IconPicker.vue'
@@ -63,7 +64,6 @@ import { dbGetAll } from '@/lib/db'
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const form = ref({ name: '', icon: 'ph ph-smiley', color: '#d4703f', value: null })
 const saving = ref(false)
@@ -89,7 +89,7 @@ async function save() {
       if (form.value.value != null) toEncrypt.value = String(form.value.value)
       await createOrQueue('/moods/', { encrypted_payload: await ks.encryptPayload(toEncrypt) }, 'moods')
     }
-    router.push('/mood/settings/moods')
+    leave('/mood/settings/moods')
   } catch { error.value = 'Could not save.' }
   finally { saving.value = false }
 }
@@ -97,7 +97,7 @@ async function save() {
 async function remove() {
   if (!confirm('Delete this mood?')) return
   await deleteOrQueue('/moods/', id, 'moods')
-  router.push('/mood/settings/moods')
+  leave('/mood/settings/moods')
 }
 
 onMounted(async () => {

@@ -165,6 +165,7 @@
 </template>
 <script setup>
 import { ref, computed, nextTick, watch } from 'vue'
+import { useBackHandler } from '@/lib/navigation'
 import { useKeystoreStore } from '@/stores/keystore'
 import DuckIcon from '@/components/DuckIcon.vue'
 import { getEmergencyProfile } from '@/api/profile'
@@ -248,6 +249,9 @@ async function submit() {
 // Emergency info
 const EMERGENCY_CACHE_KEY = 'ks:emergency-profile'
 const showEmergency = ref(false)
+// The lock screen can't be navigated away from; back exits the app instead.
+useBackHandler(() => ['locked', 'needs_passphrase', 'waiting'].includes(ks.status), () => false)
+useBackHandler(() => showEmergency.value, () => { showEmergency.value = false })
 const emergency = ref(null)
 const emergencyLoading = ref(false)
 const hasAnyEmergencyData = computed(() => emergency.value && (

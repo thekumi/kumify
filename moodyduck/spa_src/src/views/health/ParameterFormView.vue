@@ -49,7 +49,8 @@
 </template>
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { useKeystoreStore } from '@/stores/keystore'
@@ -58,7 +59,6 @@ import { dbGetAll } from '@/lib/db'
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const form = ref({ name: '', unit: '', icon: 'ph ph-heart' })
 const saving = ref(false)
@@ -79,7 +79,7 @@ async function save() {
       if (form.value.unit) toEncrypt.unit = form.value.unit
       await createOrQueue('/health/parameters/', { encrypted_payload: await ks.encryptPayload(toEncrypt) }, 'health_parameters')
     }
-    router.push('/health/parameters')
+    leave('/health/parameters')
   } catch { error.value = 'Could not save.' }
   finally { saving.value = false }
 }
@@ -87,7 +87,7 @@ async function save() {
 async function remove() {
   if (!confirm('Delete this parameter? Existing log records for it will also be removed.')) return
   await deleteOrQueue('/health/parameters/', id, 'health_parameters')
-  router.push('/health/parameters')
+  leave('/health/parameters')
 }
 
 onMounted(async () => {

@@ -67,7 +67,7 @@ async function submit() {
   try {
     await login(form.value.username, form.value.password)
     await auth.init()
-    router.push('/')
+    router.replace('/')
   } catch (e) {
     error.value = e.data?.non_field_errors?.[0] ?? 'Invalid credentials.'
   } finally {

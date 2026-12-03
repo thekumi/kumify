@@ -104,6 +104,7 @@
 </template>
 <script setup>
 import { ref, onMounted, watch } from 'vue'
+import { useBackHandler } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { useKeystoreStore } from '@/stores/keystore'
@@ -115,6 +116,7 @@ const properties = ref([])
 const raw = ref([])
 const loading = ref(true)
 const sheet = ref(null)
+useBackHandler(() => sheet.value, () => { sheet.value = null })
 const sheetSaving = ref(false)
 const sheetError = ref('')
 

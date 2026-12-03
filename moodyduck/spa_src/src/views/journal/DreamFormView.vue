@@ -141,7 +141,8 @@
 </template>
 <script setup>
 import { ref, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import MediaGallery from '@/components/MediaGallery.vue'
@@ -152,7 +153,6 @@ import { createOrQueue, saveEncryptedOrQueue } from '@/lib/offlineMutation'
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const types = { 0: 'Night', 1: 'Daydream', 2: 'Nap' }
 const form = ref({ title: '', content: '', type: 0, lucid: false, wet: false, mood: null, timestamp: localNow() })
@@ -254,7 +254,7 @@ async function save() {
     if (id) {
       const result = await saveEncryptedOrQueue('/dreams/', id, { ...form.value, theme_ids: [...selectedThemes.value], timestamp: isoTimestamp }, ['title', 'content'], rawDream, ks, 'dreams')
       if (!result._pending) await uploadPending(result.id)
-      router.push(`/journal/dreams/${result.id}`)
+      leave(`/journal/dreams/${result.id}`)
     } else {
       const toEncrypt = {}
       if (form.value.title) toEncrypt.title = form.value.title
@@ -270,7 +270,7 @@ async function save() {
       }
       const result = await createOrQueue('/dreams/', createPayload, 'dreams')
       if (!result._pending) await uploadPending(result.id)
-      router.push(result._pending ? '/journal/dreams' : `/journal/dreams/${result.id}`)
+      leave(result._pending ? '/journal/dreams' : `/journal/dreams/${result.id}`)
     }
   } catch { error.value = 'Could not save.' }
   finally { saving.value = false }

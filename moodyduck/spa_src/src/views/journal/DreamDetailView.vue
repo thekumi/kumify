@@ -70,7 +70,8 @@
 </template>
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import MediaGallery from '@/components/MediaGallery.vue'
@@ -82,7 +83,6 @@ import { deleteOrQueue } from '@/lib/offlineMutation'
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const dream = ref(null)
 const showPrivate = ref(false)
@@ -110,7 +110,7 @@ async function applyDecryption() {
 async function remove() {
   if (!confirm('Delete this dream?')) return
   await deleteOrQueue('/dreams/', id, 'dreams')
-  router.push('/journal/dreams')
+  leave('/journal/dreams')
 }
 
 watch(() => ks.dataKey, (key) => { if (key) applyDecryption() })

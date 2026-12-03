@@ -7,7 +7,7 @@ const routes = [
 
   { path: '/',           component: () => import('@/views/DashboardView.vue') },
 
-  { path: '/mood',                              component: () => import('@/views/mood/StatusListView.vue') },
+  { path: '/mood',                              component: () => import('@/views/mood/StatusListView.vue'), meta: { up: '/journal' } },
   { path: '/mood/new',                          component: () => import('@/views/mood/StatusFormView.vue') },
   { path: '/mood/:id',                          component: () => import('@/views/mood/StatusDetailView.vue') },
   { path: '/mood/:id/edit',                     component: () => import('@/views/mood/StatusFormView.vue') },

@@ -122,6 +122,6 @@ function handleResync() {
 
 function handleLogout() {
   auth.logout()
-  router.push('/login')
+  router.replace('/login')
 }
 </script>

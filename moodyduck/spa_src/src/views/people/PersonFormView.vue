@@ -213,7 +213,8 @@
 </template>
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { getPerson } from '@/api/people'
@@ -223,7 +224,6 @@ import { dbGet } from '@/lib/db'
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const isAndroid = typeof window !== 'undefined' && !!window.Android
 const form = ref({ name: '', nickname: '', relationship: '', phones: [''], emails: [''], birthday: '', birthday_monthday: '', addresses: [], notes: '', organization: '', title: '', websites: [], last_contact: '', emergency_contact: false })
@@ -297,7 +297,7 @@ async function save() {
       const encrypted_payload = await ks.encryptPayload(toEncrypt)
       await createOrQueue('/friends/', { encrypted_payload, emergency_contact: form.value.emergency_contact }, 'people')
     }
-    router.push('/people')
+    leave('/people')
   } catch { error.value = 'Could not save.' }
   finally { saving.value = false }
 }
@@ -305,7 +305,7 @@ async function save() {
 async function remove() {
   if (!confirm('Remove this person?')) return
   await deleteOrQueue('/friends/', id, 'people')
-  router.push('/people')
+  leave('/people')
 }
 
 onMounted(async () => {

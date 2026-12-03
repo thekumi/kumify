@@ -39,7 +39,8 @@
 </template>
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { getRecord } from '@/api/cbt'
@@ -47,7 +48,6 @@ import { dbGet } from '@/lib/db'
 import { deleteOrQueue } from '@/lib/offlineMutation'
 
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const record = ref(null)
 const loading = ref(true)
@@ -55,7 +55,7 @@ const loading = ref(true)
 async function remove() {
   if (!confirm('Delete this record?')) return
   await deleteOrQueue('/cbt/records/', id, 'cbt_records')
-  router.push('/journal/cbt')
+  leave('/journal/cbt')
 }
 
 onMounted(async () => {

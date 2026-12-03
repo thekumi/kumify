@@ -60,6 +60,7 @@
 </template>
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
+import { useBackHandler } from '@/lib/navigation'
 
 const props = defineProps({
   modelValue: { type: String, default: '' },
@@ -69,6 +70,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const open = ref(false)
+useBackHandler(() => open.value, () => { open.value = false })
 const query = ref('')
 const searchEl = ref(null)
 

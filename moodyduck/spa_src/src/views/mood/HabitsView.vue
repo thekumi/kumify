@@ -158,6 +158,7 @@
 </template>
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { useBackHandler } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import PrivateToggle from '@/components/PrivateToggle.vue'
@@ -175,6 +176,7 @@ const rawCategories = ref([])
 const activityMap = ref({})
 const loading = ref(true)
 const sheet = ref(null)
+useBackHandler(() => sheet.value, () => { sheet.value = null })
 const sheetSaving = ref(false)
 const sheetError = ref('')
 const showPrivate = ref(false)

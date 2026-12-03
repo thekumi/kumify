@@ -15,6 +15,7 @@ import { usePluginsStore, NAV_CACHE_KEYS } from '@/stores/plugins'
 import { useKeystoreStore } from '@/stores/keystore'
 import { usePluginPermissionsStore } from '@/stores/pluginPermissions'
 import { useSyncStore } from '@/stores/sync'
+import { back, leave, useBackHandler } from '@/lib/navigation'
 import { registerCalendarProvider, registerTaskListProvider } from '@/planner/registry'
 import '@/views/health/plannerProviders'
 import '@/views/people/plannerProviders'
@@ -56,6 +57,10 @@ window.__moodyduck = {
   registerCalendarProvider,
   registerTaskListProvider,
   components: { TopBar: markRaw(TopBar), BottomNav: markRaw(BottomNav) },
+  // Called by the Android app's back button; returns false when there is
+  // nowhere left to go so the app can exit. Plugins can use all three.
+  back,
+  navigation: { back, leave, useBackHandler },
 }
 
 function _makeRequestKeystore(slug, pluginName) {

@@ -63,7 +63,8 @@
 </template>
 <script setup>
 import { ref, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { getLog } from '@/api/health'
@@ -74,7 +75,6 @@ import { dbGet, dbGetAll } from '@/lib/db'
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const form = ref({ notes: '', recorded_at: localNow() })
 
@@ -133,7 +133,7 @@ async function save() {
       if (form.value.notes) createPayload.encrypted_payload = await ks.encryptPayload({ notes: form.value.notes })
       await createOrQueue('/health/logs/', createPayload, 'health_logs')
     }
-    router.push('/health/logs')
+    leave('/health/logs')
   } catch { error.value = 'Could not save.' }
   finally { saving.value = false }
 }
@@ -141,7 +141,7 @@ async function save() {
 async function remove() {
   if (!confirm('Delete this log?')) return
   await deleteOrQueue('/health/logs/', id, 'health_logs')
-  router.push('/health/logs')
+  leave('/health/logs')
 }
 
 onMounted(async () => {

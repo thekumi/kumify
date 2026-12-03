@@ -42,6 +42,7 @@
 </template>
 <script setup>
 import { ref, watch, nextTick } from 'vue'
+import { useBackHandler } from '@/lib/navigation'
 import { useKeystoreStore } from '@/stores/keystore'
 
 const props = defineProps({ show: { type: Boolean, default: false } })
@@ -52,6 +53,7 @@ const pin = ref('')
 const error = ref('')
 const busy = ref(false)
 const autoBiometric = ref(false)
+useBackHandler(() => props.show && !autoBiometric.value, () => emit('cancel'))
 const pinRef = ref(null)
 
 watch(() => props.show, async (val) => {

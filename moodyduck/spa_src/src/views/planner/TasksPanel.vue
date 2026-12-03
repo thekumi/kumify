@@ -175,6 +175,7 @@
 </template>
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
+import { useBackHandler } from '@/lib/navigation'
 import { useKeystoreStore } from '@/stores/keystore'
 import { useSyncStore } from '@/stores/sync'
 import { dbGetAll, dbPut, dbDelete } from '@/lib/db'
@@ -228,6 +229,7 @@ const editTaskTitle = ref('')
 const editTaskReminder = ref('')
 const editTaskPriority = ref(0)
 const savingEdit = ref(false)
+useBackHandler(() => editingTask.value, () => closeEdit())
 
 watch(visibleLists, (lists) => {
   if (!selectedList.value && lists.length) selectedList.value = lists[0]

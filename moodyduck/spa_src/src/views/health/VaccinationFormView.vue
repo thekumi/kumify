@@ -65,7 +65,8 @@
 </template>
 <script setup>
 import { ref, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { useKeystoreStore } from '@/stores/keystore'
@@ -74,7 +75,6 @@ import { dbGetAll } from '@/lib/db'
 
 const ks = useKeystoreStore()
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const form = ref({ name: '', target_disease: '', administered_on: '', next_due: '', provider: '', batch_number: '' })
 const saving = ref(false)
@@ -114,7 +114,7 @@ async function save() {
       }
       await createOrQueue('/health/vaccinations/', { encrypted_payload: await ks.encryptPayload(toEncrypt) }, 'vaccinations')
     }
-    router.push('/health/vaccinations')
+    leave('/health/vaccinations')
   } catch { error.value = 'Could not save.' }
   finally { saving.value = false }
 }
@@ -122,7 +122,7 @@ async function save() {
 async function remove() {
   if (!confirm('Delete this vaccination?')) return
   await deleteOrQueue('/health/vaccinations/', id, 'vaccinations')
-  router.push('/health/vaccinations')
+  leave('/health/vaccinations')
 }
 
 onMounted(async () => {

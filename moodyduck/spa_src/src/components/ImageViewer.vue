@@ -64,6 +64,7 @@
 </template>
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useBackHandler } from '@/lib/navigation'
 
 const props = defineProps({
   // Image URLs in display order; null for one that is still loading.
@@ -71,6 +72,8 @@ const props = defineProps({
   index: { type: Number, required: true },
 })
 const emit = defineEmits(['update:index', 'close'])
+
+useBackHandler(() => true, () => close())
 
 const MAX_SCALE = 5
 const DOUBLE_TAP_SCALE = 2.5

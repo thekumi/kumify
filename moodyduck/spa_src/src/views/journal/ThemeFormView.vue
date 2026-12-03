@@ -52,13 +52,13 @@
 </template>
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
+import { leave } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import { getThemes, createTheme, updateTheme, deleteTheme } from '@/api/dreams'
 
 const route = useRoute()
-const router = useRouter()
 const id = route.params.id
 const form = ref({ name: '', icon: 'ph ph-tag', color: '#6366f1' })
 const saving = ref(false)
@@ -69,7 +69,7 @@ async function save() {
   try {
     if (id) await updateTheme(id, form.value)
     else await createTheme(form.value)
-    router.push('/journal/dreams/themes')
+    leave('/journal/dreams/themes')
   } catch { error.value = 'Could not save.' }
   finally { saving.value = false }
 }
@@ -77,7 +77,7 @@ async function save() {
 async function remove() {
   if (!confirm('Delete this theme?')) return
   await deleteTheme(id)
-  router.push('/journal/dreams/themes')
+  leave('/journal/dreams/themes')
 }
 
 onMounted(async () => {
