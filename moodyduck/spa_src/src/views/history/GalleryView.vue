@@ -127,6 +127,7 @@ import { useKeystoreStore } from '@/stores/keystore'
 import { useSyncStore } from '@/stores/sync'
 import { dbGetAll } from '@/lib/db'
 import { b64decode } from '@/keystore/util'
+import { fetchMedia, mediaObjectUrl } from '@/api/client'
 
 const ks = useKeystoreStore()
 const syncStore = useSyncStore()
@@ -187,7 +188,7 @@ async function loadItem(item) {
         loaded.value = { ...loaded.value, [att.id]: { blobUrl: null, mime: meta.mime, private: true, name: meta.name ?? att.name } }
         return
       }
-      const res = await fetch(att.url)
+      const res = await fetchMedia(att.url)
       const encrypted = await res.arrayBuffer()
       const decrypted = await crypto.subtle.decrypt(
         { name: 'AES-GCM', iv: new Uint8Array(b64decode(ep.iv)) },
@@ -200,7 +201,8 @@ async function loadItem(item) {
       _mediaCache.set(att.id, entry)
       loaded.value = { ...loaded.value, [att.id]: entry }
     } else if (att.url) {
-      const entry = { blobUrl: att.url, mime: getMime(att), private: false, name: att.name }
+      const mime = getMime(att)
+      const entry = { blobUrl: await mediaObjectUrl(att.url, mime), mime, private: false, name: att.name }
       _mediaCache.set(att.id, entry)
       loaded.value = { ...loaded.value, [att.id]: entry }
     }

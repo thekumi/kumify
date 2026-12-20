@@ -42,6 +42,23 @@ function getHeaders(extra = {}) {
   return h
 }
 
+// Downloads an uploaded file. Same-origin media is served only to its owner,
+// so the token goes along; other origins (signed S3 URLs) never get it.
+export function fetchMedia(url) {
+  const tok = getToken()
+  const sameOrigin = new URL(url, window.location.href).origin === window.location.origin
+  return fetch(url, tok && sameOrigin ? { headers: { Authorization: `Token ${tok}` } } : {})
+}
+
+// A blob: URL for an unencrypted attachment, for <img> and links that cannot
+// send the token themselves. The caller revokes it.
+export async function mediaObjectUrl(url, type) {
+  const res = await fetchMedia(url)
+  if (!res.ok) throw new Error(`Download failed (${res.status})`)
+  const blob = await res.blob()
+  return URL.createObjectURL(type ? new Blob([blob], { type }) : blob)
+}
+
 async function request(method, path, body, opts = {}) {
   const res = await fetch(`${BASE}${path}`, {
     method,

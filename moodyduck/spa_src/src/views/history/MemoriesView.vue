@@ -96,6 +96,7 @@ import { useKeystoreStore } from '@/stores/keystore'
 import { useSyncStore } from '@/stores/sync'
 import { dbGetAll } from '@/lib/db'
 import { b64decode } from '@/keystore/util'
+import { fetchMedia } from '@/api/client'
 
 const ks = useKeystoreStore()
 const syncStore = useSyncStore()
@@ -229,7 +230,7 @@ watch(memories, async (entries) => {
         mime = meta.mime
       }
       if (!mime.startsWith('image/')) continue
-      const res = await fetch(att.url)
+      const res = await fetchMedia(att.url)
       const encrypted = await res.arrayBuffer()
       const decrypted = await crypto.subtle.decrypt(
         { name: 'AES-GCM', iv: new Uint8Array(b64decode(ep.iv)) },

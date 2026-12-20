@@ -1,6 +1,7 @@
 // Decrypting attachments: metadata only (cheap, no download) or the full file.
 
 import { b64decode } from '@/keystore/util'
+import { fetchMedia } from '@/api/client'
 
 const EXT_MIME = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
@@ -40,7 +41,7 @@ export async function attachmentBlob(dataKey, att) {
   if (blobCache.has(att.id)) return blobCache.get(att.id)
   const promise = (async () => {
     const meta = await attachmentMeta(dataKey, att)
-    const res = await fetch(att.url)
+    const res = await fetchMedia(att.url)
     if (!res.ok) throw new Error(`Download failed (${res.status})`)
     const body = await res.arrayBuffer()
     const ep = att.encrypted_payload

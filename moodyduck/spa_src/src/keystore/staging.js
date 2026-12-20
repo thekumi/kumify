@@ -1,4 +1,5 @@
 import { apiFetch, b64encode } from './util.js'
+import { fetchMedia } from '../api/client.js'
 import { encryptPayload, decryptPayload } from './fields.js'
 
 const MODEL_FIELDS = {
@@ -20,7 +21,8 @@ const MEDIA_ENDPOINTS = [
 ]
 
 async function encryptMediaItem(dataKey, url, endpoint) {
-  const fileRes = await fetch(url)
+  const fileRes = await fetchMedia(url)
+  if (!fileRes.ok) return false
   const bytes = await fileRes.arrayBuffer()
   const mime = fileRes.headers.get('content-type') || 'application/octet-stream'
   const iv = crypto.getRandomValues(new Uint8Array(12))

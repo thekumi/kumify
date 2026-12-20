@@ -6,12 +6,21 @@
         file_server
     }
 
-    handle /usermedia/* {
-        root * /srv/moodyduck
-        file_server
-    }
-
     handle {
-        reverse_proxy moodyduck-web:9000
+        reverse_proxy moodyduck-web:9000 {
+            @accel header X-Accel-Redirect /usermedia/*
+            handle_response @accel {
+                root * /srv/moodyduck/usermedia
+                rewrite * {rp.header.X-Accel-Redirect}
+                uri strip_prefix /usermedia
+                header {
+                    X-Content-Type-Options nosniff
+                    Content-Disposition attachment
+                    Content-Security-Policy "sandbox; default-src 'none'"
+                    Cache-Control private
+                }
+                file_server
+            }
+        }
     }
 }

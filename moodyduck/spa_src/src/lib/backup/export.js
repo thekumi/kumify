@@ -1,4 +1,4 @@
-import { api } from '@/api/client'
+import { api, fetchMedia } from '@/api/client'
 import { b64decode } from '@/keystore/util'
 import { ZipWriter } from '@/lib/zip'
 import { deriveBackupKey, newKdfParams, seal } from './crypto'
@@ -15,7 +15,7 @@ function guessMime(name) {
 }
 
 async function decryptAttachment(att, dataKey) {
-  const res = await fetch(att.url)
+  const res = await fetchMedia(att.url)
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const body = await res.arrayBuffer()
   const ep = att.encrypted_payload

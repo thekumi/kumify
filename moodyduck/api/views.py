@@ -1,14 +1,17 @@
 import contextlib
 import json
+import mimetypes
+import posixpath
 import uuid
 from collections import Counter
+from urllib.parse import quote
 
 from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db.models import Prefetch, Q
-from django.http import JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views import View
@@ -1150,6 +1153,56 @@ class ThemeViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+
+class UserMediaView(APIView):
+    """Serve an uploaded attachment to its owner only.
+
+    The URL stays /usermedia/<path>, as stored in attachment records. The file
+    must belong to a status or dream attachment of the requesting user;
+    anything else is a 404 so other users' files cannot be probed.
+
+    With MEDIA_ACCEL_REDIRECT the proxy sends the file (X-Accel-Redirect),
+    otherwise Django streams it. Either way the response is a download that
+    browsers will not render as a page on the app's origin.
+    """
+
+    HEADERS = {
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": "attachment",
+        "Content-Security-Policy": "sandbox; default-src 'none'",
+        "Cache-Control": "private",
+    }
+
+    def get(self, request, path):
+        name = f"usermedia/{path}"
+        # The proxy serves whatever path the hand-off names, so only names
+        # that stay inside usermedia/ are ever looked up or handed off.
+        if posixpath.normpath(name) != name or ".." in name.split("/"):
+            raise Http404
+        media = (
+            StatusMedia.objects.filter(file=name, status__user=request.user).first()
+            or DreamMedia.objects.filter(media=name, dream__user=request.user).first()
+        )
+        if media is None:
+            raise Http404
+        field = media.file if isinstance(media, StatusMedia) else media.media
+
+        if django_settings.MEDIA_ACCEL_REDIRECT:
+            response = HttpResponse()
+            response["X-Accel-Redirect"] = f"/{quote(name)}"
+            del response["Content-Type"]  # the proxy decides
+        else:
+            try:
+                response = FileResponse(field.open("rb"))
+            except FileNotFoundError as e:
+                raise Http404 from e
+            response["Content-Type"] = (
+                mimetypes.guess_type(name)[0] or "application/octet-stream"
+            )
+        for header, value in self.HEADERS.items():
+            response[header] = value
+        return response
 
 
 class StatusMediaEncryptView(APIView):

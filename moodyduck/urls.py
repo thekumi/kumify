@@ -1,10 +1,7 @@
-from pathlib import Path
-
-from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path, re_path
-from django.views.static import serve
 
+from moodyduck.api.views import UserMediaView
 from moodyduck.frontend.views import ServiceWorkerView, SpaView
 
 admin.site.site_header = "MoodyDuck Administration"
@@ -19,10 +16,6 @@ urlpatterns = [
     path("api/", include("moodyduck.api.urls")),
     path("", include("moodyduck.modules.urls")),
     path("sw.js", ServiceWorkerView.as_view(), name="service-worker"),
-    re_path(
-        r"^usermedia/(?P<path>.*)$",
-        serve,
-        {"document_root": Path(settings.MEDIA_ROOT) / "usermedia"},
-    ),
+    re_path(r"^usermedia/(?P<path>.+)$", UserMediaView.as_view(), name="usermedia"),
     re_path(r"^.*$", SpaView.as_view(), name="spa"),
 ]

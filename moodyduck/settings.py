@@ -201,6 +201,11 @@ MEDIA_URL = "/"
 MEDIA_ROOT = CONFIG_FILE.config.get(
     "MOODYDUCK", "MediaRoot", fallback=str(BASE_DIR.parent)
 )
+# Uploads are served by an authenticated view. With this on, the view only
+# checks access and lets the proxy send the file via X-Accel-Redirect.
+MEDIA_ACCEL_REDIRECT = CONFIG_FILE.config.getboolean(
+    "MOODYDUCK", "MediaAccelRedirect", fallback=False
+)
 
 _SPA_DIST = BASE_DIR / "spa"
 STATICFILES_DIRS = [("spa", _SPA_DIST)] if _SPA_DIST.exists() else []

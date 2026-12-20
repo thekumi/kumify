@@ -44,6 +44,7 @@
 <script setup>
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { b64decode } from '@/keystore/util'
+import { fetchMedia, mediaObjectUrl } from '@/api/client'
 import ImageViewer from '@/components/ImageViewer.vue'
 
 const props = defineProps({
@@ -94,7 +95,7 @@ async function loadItem(item) {
         loaded.value = { ...loaded.value, [item.id]: { blobUrl: null, mime: meta.mime, private: true } }
         return
       }
-      const res = await fetch(item.url)
+      const res = await fetchMedia(item.url)
       const encrypted = await res.arrayBuffer()
       const decrypted = await crypto.subtle.decrypt(
         { name: 'AES-GCM', iv: new Uint8Array(b64decode(ep.iv)) },
@@ -106,7 +107,10 @@ async function loadItem(item) {
       blobsToRevoke.push(blobUrl)
       loaded.value = { ...loaded.value, [item.id]: { blobUrl, mime: meta.mime, private: meta.private, name: meta.name ?? item.name } }
     } else if (item.url) {
-      loaded.value = { ...loaded.value, [item.id]: { blobUrl: item.url, mime: guessMime(item.name), private: false } }
+      const mime = guessMime(item.name)
+      const blobUrl = await mediaObjectUrl(item.url, mime)
+      blobsToRevoke.push(blobUrl)
+      loaded.value = { ...loaded.value, [item.id]: { blobUrl, mime, private: false } }
     }
   } catch (e) {
     console.warn('[gallery] load failed for', item.id, e)
