@@ -41,7 +41,7 @@
                            :style="a.color ? `color:${a.color}` : ''"
                            class="text-base"></i>
                         {{ a.name || '—' }}
-                        <i v-if="a.private"
+                        <i v-if="isMarked(a.private)"
                            class="ph ph-lock-simple text-xs text-amber-600"
                            title="Private"></i>
                     </span>
@@ -87,7 +87,7 @@ import { getStatus } from '@/api/mood'
 import { useKeystoreStore } from '@/stores/keystore'
 import { dbGet, dbGetAll } from '@/lib/db'
 import { deleteOrQueue } from '@/lib/offlineMutation'
-import { decryptActivities, isPrivateActivity, statusActivityIds } from '@/lib/privacy'
+import { decryptActivities, isMarked, isPrivateActivity, statusActivityIds } from '@/lib/privacy'
 
 const ks = useKeystoreStore()
 const route = useRoute()

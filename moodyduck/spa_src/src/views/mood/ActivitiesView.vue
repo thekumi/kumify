@@ -40,7 +40,7 @@
                                :style="a.color ? `color:${a.color}` : ''"
                                class="text-2xl shrink-0"></i>
                             <p class="flex-1 font-medium text-stone-800 truncate">{{ a.name || '—' }}</p>
-                            <i v-if="a.private"
+                            <i v-if="isMarked(a.private)"
                                class="ph ph-lock-simple text-amber-600 shrink-0"
                                title="Private"></i>
                             <span v-if="a.hidden" class="text-xs text-stone-400 font-medium shrink-0">disabled</span>
@@ -62,7 +62,7 @@ import BottomNav from '@/components/BottomNav.vue'
 import { useKeystoreStore } from '@/stores/keystore'
 import { dbGetAll } from '@/lib/db'
 import PrivateToggle from '@/components/PrivateToggle.vue'
-import { isPrivateActivity, withCategoryPrivacy } from '@/lib/privacy'
+import { isMarked, isPrivateActivity, withCategoryPrivacy } from '@/lib/privacy'
 
 const ks = useKeystoreStore()
 const activities = ref([])

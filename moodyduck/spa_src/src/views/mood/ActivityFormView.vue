@@ -92,7 +92,7 @@ import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import IconPicker from '@/components/IconPicker.vue'
 import PrivateToggle from '@/components/PrivateToggle.vue'
-import { isPrivateCategory } from '@/lib/privacy'
+import { isMarked, isPrivateCategory } from '@/lib/privacy'
 import { useKeystoreStore } from '@/stores/keystore'
 import { createOrQueue, saveEncryptedOrQueue, deleteOrQueue } from '@/lib/offlineMutation'
 import { dbGet, dbGetAll } from '@/lib/db'
@@ -115,7 +115,7 @@ let rawActivity = null
 
 async function fillForm(activity) {
   const a = await ks.decrypt(activity)
-  form.value = { name: a.name ?? '', icon: a.icon ?? 'ph ph-check', color: a.color ?? '#488460', category: activity.category ?? null, hidden: activity.hidden ?? false, private: !!a.private }
+  form.value = { name: a.name ?? '', icon: a.icon ?? 'ph ph-check', color: a.color ?? '#488460', category: activity.category ?? null, hidden: activity.hidden ?? false, private: isMarked(a.private) }
 }
 
 watch(() => ks.dataKey, async (key) => { if (key && rawActivity) await fillForm(rawActivity) })

@@ -80,7 +80,7 @@
                                :style="a.color ? `color:${a.color}` : ''"
                                class="text-base"></i>
                             {{ a.name || '—' }}
-                            <i v-if="a.private"
+                            <i v-if="isMarked(a.private)"
                                class="ph ph-lock-simple text-xs text-amber-600"
                                title="Private"></i>
                         </button>
@@ -197,7 +197,7 @@ import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import MediaGallery from '@/components/MediaGallery.vue'
 import PrivateToggle from '@/components/PrivateToggle.vue'
-import { isPrivateActivity, withCategoryPrivacy } from '@/lib/privacy'
+import { isMarked, isPrivateActivity, withCategoryPrivacy } from '@/lib/privacy'
 import { getStatus, uploadAttachment, deleteAttachment } from '@/api/mood'
 import { useKeystoreStore } from '@/stores/keystore'
 import { createOrQueue, updateOrQueue } from '@/lib/offlineMutation'

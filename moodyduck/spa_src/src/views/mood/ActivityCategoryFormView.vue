@@ -67,6 +67,7 @@ import IconPicker from '@/components/IconPicker.vue'
 import { useKeystoreStore } from '@/stores/keystore'
 import { createOrQueue, saveEncryptedOrQueue, deleteOrQueue } from '@/lib/offlineMutation'
 import { dbGetAll } from '@/lib/db'
+import { isMarked } from '@/lib/privacy'
 
 const ks = useKeystoreStore()
 const route = useRoute()
@@ -78,7 +79,7 @@ let rawCategory = null
 
 async function fillForm(cat) {
   const c = await ks.decrypt(cat)
-  form.value = { name: c.name ?? '', icon: c.icon ?? 'ph ph-tag', color: c.color ?? '#488460', private: !!c.private }
+  form.value = { name: c.name ?? '', icon: c.icon ?? 'ph ph-tag', color: c.color ?? '#488460', private: isMarked(c.private) }
 }
 
 watch(() => ks.dataKey, async (key) => { if (key && rawCategory) await fillForm(rawCategory) })

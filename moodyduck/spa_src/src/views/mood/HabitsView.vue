@@ -162,7 +162,7 @@ import { useBackHandler } from '@/lib/navigation'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import PrivateToggle from '@/components/PrivateToggle.vue'
-import { decryptActivities, isPrivateActivity, isPrivateHabit } from '@/lib/privacy'
+import { decryptActivities, isMarked, isPrivateActivity, isPrivateHabit } from '@/lib/privacy'
 import { useKeystoreStore } from '@/stores/keystore'
 import { createOrQueue, saveEncryptedOrQueue, deleteOrQueue } from '@/lib/offlineMutation'
 import { dbGetAll } from '@/lib/db'
@@ -215,7 +215,7 @@ function openEdit(h) {
     id: h.id, _raw: rawHabit,
     activityId: h.activity_id ?? null,
     negative: !!h.negative,
-    private: !!h.private,
+    private: isMarked(h.private),
     goalEnabled: !!goal,
     goalPeriod: goal?.period ?? 'weekly',
     goalCount: goal?.target_count ?? 1,

@@ -22,7 +22,7 @@
                    :style="c.color ? `color:${c.color}` : ''"
                    class="text-2xl shrink-0"></i>
                 <p class="flex-1 font-medium text-stone-800 truncate">{{ c.name || '—' }}</p>
-                <i v-if="c.private"
+                <i v-if="isMarked(c.private)"
                    class="ph ph-lock-simple text-amber-600 shrink-0"
                    title="Private"></i>
                 <RouterLink :to="`/mood/settings/activities/categories/${c.id}/edit`" class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-stone-100 transition-colors">
@@ -38,7 +38,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import TopBar from '@/components/TopBar.vue'
 import BottomNav from '@/components/BottomNav.vue'
 import PrivateToggle from '@/components/PrivateToggle.vue'
-import { isPrivateCategory } from '@/lib/privacy'
+import { isMarked, isPrivateCategory } from '@/lib/privacy'
 import { useKeystoreStore } from '@/stores/keystore'
 import { dbGetAll } from '@/lib/db'
 

@@ -2,15 +2,21 @@
 // server never learns which records are private. All helpers here take
 // decrypted records.
 
+// Whether a decrypted flag is set. Older payloads stored `false` as the string
+// "false", which is truthy, so only true and "true" count.
+export function isMarked(value) {
+  return value === true || value === 'true'
+}
+
 export function isPrivateCategory(category) {
-  return !!category?.private
+  return isMarked(category?.private)
 }
 
 // True for activities marked private themselves or sitting in a private
 // category. The category part relies on withCategoryPrivacy() having been
 // applied, which decryptActivities() does.
 export function isPrivateActivity(activity) {
-  return !!activity?.private || !!activity?.category_private
+  return isMarked(activity?.private) || !!activity?.category_private
 }
 
 // Copies of the activities with `category_private: true` when their category
@@ -31,7 +37,7 @@ export async function decryptActivities(ks, rawActivities, rawCategories) {
 
 // A habit is private if it is marked so itself or tracks a private activity.
 export function isPrivateHabit(habit, activityMap) {
-  return !!habit?.private || isPrivateActivity(activityMap?.[Number(habit?.activity_id)])
+  return isMarked(habit?.private) || isPrivateActivity(activityMap?.[Number(habit?.activity_id)])
 }
 
 export function privateActivityIds(activities) {

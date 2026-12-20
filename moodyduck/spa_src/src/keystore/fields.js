@@ -31,11 +31,13 @@ export async function decryptField(dataKey, ct, iv) {
 }
 
 // Encrypts a {fieldName: value} object into the payload format the server stores.
-// Null/undefined/empty-string values are omitted.
+// Null/undefined/empty-string values are omitted. So is `false`: non-object
+// values are stored as strings, and "false" would decrypt as truthy. A missing
+// flag already reads as false.
 export async function encryptPayload(dataKey, fields) {
   const result = { v: 1, fields: {} };
   for (const [name, value] of Object.entries(fields)) {
-    if (value !== null && value !== undefined && value !== "") {
+    if (value !== null && value !== undefined && value !== "" && value !== false) {
       result.fields[name] = await encryptField(dataKey, value);
     }
   }
