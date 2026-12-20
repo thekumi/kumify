@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -70,7 +71,11 @@ def run_python(*args: str, repo_root: Path) -> None:
 
 
 def run_npm(*args: str, cwd: Path) -> None:
-    subprocess.run(["npm", *args], cwd=cwd, check=True)
+    # Prefer the node/npm installed into the virtualenv (nodeenv -p), so the
+    # script works without activating it first.
+    bin_dir = str(Path(sys.executable).parent)
+    env = {**os.environ, "PATH": os.pathsep.join([bin_dir, os.environ.get("PATH", "")])}
+    subprocess.run(["npm", *args], cwd=cwd, check=True, env=env)
 
 
 def ensure_clean_worktree(repo_root: Path) -> None:
