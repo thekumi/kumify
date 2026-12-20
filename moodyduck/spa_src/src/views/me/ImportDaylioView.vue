@@ -6,7 +6,8 @@
             <template v-if="stage === 'pick'">
                 <div v-if="mapLoading"
                      class="flex items-center justify-center gap-3 py-12">
-                    <div class="w-5 h-5 border-2 border-stone-200 border-t-clay-600 rounded-full animate-spin shrink-0"></div>
+                    <div class="w-5 h-5 border-2 border-stone-200 border-t-clay-600 rounded-full animate-spin shrink-0">
+                    </div>
                     <p class="text-sm text-stone-500">Analysing file…</p>
                 </div>
                 <div v-else
@@ -135,7 +136,8 @@
             <template v-if="stage === 'importing'">
                 <div class="bg-white rounded-2xl border border-stone-100 shadow-sm p-5 space-y-4">
                     <div class="flex items-center gap-2">
-                        <div class="w-4 h-4 border-2 border-stone-200 border-t-clay-600 rounded-full animate-spin shrink-0"></div>
+                        <div class="w-4 h-4 border-2 border-stone-200 border-t-clay-600 rounded-full animate-spin shrink-0">
+                        </div>
                         <p class="text-sm font-semibold text-stone-700">Importing…</p>
                     </div>
                     <div class="space-y-3">

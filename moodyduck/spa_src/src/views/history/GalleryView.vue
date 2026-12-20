@@ -69,7 +69,8 @@
                                  class="w-full h-full object-cover cursor-pointer hover:opacity-90 transition-opacity"
                                  @click="openLightbox(item)" />
                             <div v-else class="w-full h-full flex items-center justify-center">
-                                <div class="w-4 h-4 border-2 border-stone-300 border-t-stone-500 rounded-full animate-spin"></div>
+                                <div class="w-4 h-4 border-2 border-stone-300 border-t-stone-500 rounded-full animate-spin">
+                                </div>
                             </div>
                             <span class="absolute bottom-1 right-1 text-[10px] leading-none font-medium text-white bg-black/40 rounded px-1 py-0.5 pointer-events-none">
                                 {{ formatDate(item.timestamp) }}

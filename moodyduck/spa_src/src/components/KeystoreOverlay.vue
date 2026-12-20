@@ -85,7 +85,7 @@
                     <p class="text-xs font-semibold text-stone-400 uppercase tracking-wider mb-1">Emergency contacts</p>
                     <div v-for="c in emergency.contacts" :key="c.id" class="text-stone-700">
                         {{ c.name }}<span v-if="c.relationship"
-      class="text-stone-400"> ({{ c.relationship }})</span><span v-if="c.phone"> · {{ c.phone }}</span>
+                                          class="text-stone-400"> ({{ c.relationship }})</span><span v-if="c.phone"> · {{ c.phone }}</span>
                     </div>
                 </div>
                 <div v-if="emergency.vaccinations?.length" class="pt-1">

@@ -184,7 +184,8 @@
                 <label class="flex items-center gap-3 cursor-pointer">
                     <div class="relative">
                         <input v-model="form.emergency_contact" type="checkbox" class="sr-only peer" />
-                        <div class="w-10 h-6 bg-stone-200 peer-checked:bg-red-500 rounded-full transition-colors"></div>
+                        <div class="w-10 h-6 bg-stone-200 peer-checked:bg-red-500 rounded-full transition-colors">
+                        </div>
                         <div class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform peer-checked:translate-x-4">
                         </div>
                     </div>
