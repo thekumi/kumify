@@ -1,3 +1,4 @@
+import json
 import tempfile
 
 from django.conf import settings
@@ -12,8 +13,8 @@ from moodyduck.dreams.models import Dream, DreamMedia
 from moodyduck.mood.models import Status, StatusMedia
 
 
-class UserMediaTests(APITestCase):
-    """Uploaded files are only served to the user who owns them."""
+class MediaFixtures(APITestCase):
+    """A status and a dream attachment owned by `owner`, in a temporary MEDIA_ROOT."""
 
     def setUp(self):
         self.media_root = tempfile.TemporaryDirectory()
@@ -46,6 +47,10 @@ class UserMediaTests(APITestCase):
             token, _ = Token.objects.get_or_create(user=user)
             extra["HTTP_AUTHORIZATION"] = f"Token {token.key}"
         return self.client.get(url, HTTP_HOST=self.host, **extra)
+
+
+class UserMediaTests(MediaFixtures):
+    """Uploaded files are only served to the user who owns them."""
 
     def body(self, res):
         return b"".join(res.streaming_content)
@@ -113,3 +118,71 @@ class UserMediaTests(APITestCase):
                 res = self.get("/" + bad, self.owner)
                 self.assertEqual(res.status_code, 404)
                 self.assertFalse(res.has_header("X-Accel-Redirect"))
+
+
+class MediaPayloadUpdateTests(MediaFixtures):
+    """PATCH /api/media/<type>/<id>/ without a file corrects only the payload."""
+
+    V1 = {"v": 1, "iv": "file-iv", "mime": "application/octet-stream"}
+    V2 = {"v": 2, "iv": "file-iv", "meta_iv": "m", "meta_ct": "c"}
+
+    def setUp(self):
+        super().setUp()
+        for media in (self.status_media, self.dream_media):
+            media.encrypted_payload = self.V1
+            media.save()
+        self.client.force_authenticate(user=self.owner)
+
+    def patch(self, url, payload):
+        data = {} if payload is None else {"encrypted_payload": payload}
+        return self.client.patch(url, data, format="multipart", HTTP_HOST=self.host)
+
+    def urls(self):
+        return (
+            (f"/api/media/status/{self.status_media.pk}/", self.status_media, "file"),
+            (f"/api/media/dream/{self.dream_media.pk}/", self.dream_media, "media"),
+        )
+
+    def test_payload_is_replaced_and_the_file_kept(self):
+        for url, media, field in self.urls():
+            with self.subTest(url=url):
+                name = getattr(media, field).name
+                res = self.patch(url, json.dumps(self.V2))
+                self.assertEqual(res.status_code, 200)
+                media.refresh_from_db()
+                self.assertEqual(media.encrypted_payload, self.V2)
+                self.assertEqual(getattr(media, field).name, name)
+                self.assertTrue(default_storage.exists(name))
+
+    def test_iv_must_stay_the_same(self):
+        for url, media, _ in self.urls():
+            with self.subTest(url=url):
+                res = self.patch(url, json.dumps({**self.V2, "iv": "other"}))
+                self.assertEqual(res.status_code, 400)
+                media.refresh_from_db()
+                self.assertEqual(media.encrypted_payload, self.V1)
+
+    def test_plaintext_attachment_needs_a_file(self):
+        StatusMedia.objects.filter(pk=self.status_media.pk).update(
+            encrypted_payload=None
+        )
+        res = self.patch(
+            f"/api/media/status/{self.status_media.pk}/", json.dumps(self.V2)
+        )
+        self.assertEqual(res.status_code, 400)
+        self.status_media.refresh_from_db()
+        self.assertIsNone(self.status_media.encrypted_payload)
+
+    def test_bad_payloads_are_rejected(self):
+        for payload in (None, "{not json", "[1, 2]"):
+            with self.subTest(payload=payload):
+                res = self.patch(f"/api/media/status/{self.status_media.pk}/", payload)
+                self.assertEqual(res.status_code, 400)
+
+    def test_other_users_cannot_update(self):
+        self.client.force_authenticate(user=self.other)
+        for url, media, _ in self.urls():
+            with self.subTest(url=url):
+                self.assertEqual(self.patch(url, json.dumps(self.V2)).status_code, 404)
+                media.refresh_from_db()
+                self.assertEqual(media.encrypted_payload, self.V1)

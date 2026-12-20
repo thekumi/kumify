@@ -95,7 +95,7 @@
             <div class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
                 <p class="text-sm font-semibold text-stone-500 mb-3">Attachments</p>
                 <div v-if="existingAttachments.length" class="mb-3">
-                    <MediaGallery :attachments="existingAttachments" :dataKey="ks.dataKey" :canDelete="true" :showPrivate="true" @delete="removeExistingAttachment" />
+                    <MediaGallery ownerType="dream" :attachments="existingAttachments" :dataKey="ks.dataKey" :canDelete="true" :showPrivate="true" @delete="removeExistingAttachment" />
                 </div>
                 <div v-if="pendingFiles.length" class="space-y-2 mb-3">
                     <div v-for="(pf, i) in pendingFiles"

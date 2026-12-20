@@ -57,7 +57,7 @@
                     <p class="text-xs font-semibold text-stone-400 uppercase tracking-wider">Attachments</p>
                     <PrivateToggle v-if="mightHavePrivate" v-model="showPrivate" />
                 </div>
-                <MediaGallery :attachments="dream.attachments" :dataKey="ks.dataKey" :showPrivate="showPrivate" />
+                <MediaGallery ownerType="dream" :attachments="dream.attachments" :dataKey="ks.dataKey" :showPrivate="showPrivate" />
             </div>
             <button type="button"
                     @click="remove"

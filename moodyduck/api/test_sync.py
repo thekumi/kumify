@@ -1,8 +1,11 @@
+import tempfile
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -10,9 +13,16 @@ from rest_framework.test import APITestCase
 
 from moodyduck.common.models import DeletionLog
 from moodyduck.common.sync import SYNC_TIME_HEADER, format_dt
+from moodyduck.dreams.models import Dream, DreamMedia
 from moodyduck.friends.models import Person
 from moodyduck.health.models import HealthLog, HealthParameter, HealthRecord
-from moodyduck.mood.models import Activity, ActivityCategory, Status, StatusActivity
+from moodyduck.mood.models import (
+    Activity,
+    ActivityCategory,
+    Status,
+    StatusActivity,
+    StatusMedia,
+)
 from moodyduck.planner.models import Task, TaskList
 
 
@@ -121,6 +131,46 @@ class SyncApiTests(APITestCase):
         activity.delete()
         entry.refresh_from_db()
         self.assertGreater(entry.updated_at, timezone.now() - timedelta(minutes=1))
+
+    def test_replacing_an_attachment_file_bumps_its_entry(self):
+        # Staging replaces a plaintext file with its encrypted version under a
+        # new path; other devices only see that if the entry is bumped.
+        payload = '{"v": 2, "iv": "a", "meta_iv": "b", "meta_ct": "c"}'
+        with tempfile.TemporaryDirectory() as root, override_settings(MEDIA_ROOT=root):
+            entry = Status.objects.create(user=self.user)
+            media = StatusMedia(status=entry)
+            media.file.save("usermedia/1/old", ContentFile(b"plain"), save=False)
+            media.save()
+            dream = Dream.objects.create(user=self.user, type=Dream.DreamTypes.NIGHT)
+            dream_media = DreamMedia(dream=dream)
+            dream_media.media.save(
+                "usermedia/1/old-d", ContentFile(b"plain"), save=False
+            )
+            dream_media.save()
+            self.age(entry)
+            self.age(dream)
+
+            for url, list_name, pk in (
+                (reverse("media-status", args=[media.pk]), "status-list", entry.pk),
+                (reverse("media-dream", args=[dream_media.pk]), "dream-list", dream.pk),
+            ):
+                with self.subTest(list_name=list_name):
+                    res = self.client.patch(
+                        url,
+                        {
+                            "file": SimpleUploadedFile("enc", b"ciphertext"),
+                            "encrypted_payload": payload,
+                        },
+                        format="multipart",
+                        HTTP_HOST=self.host,
+                    )
+                    self.assertEqual(res.status_code, status.HTTP_200_OK)
+                    synced = self.get(reverse(list_name), since=self.since()).json()
+                    rows = synced.get("results", synced)
+                    self.assertEqual([r["id"] for r in rows], [pk])
+                    (attachment,) = rows[0]["attachments"]
+                    self.assertNotIn("/old", attachment["url"])
+                    self.assertEqual(attachment["encrypted_payload"]["v"], 2)
 
     def test_category_deletion_bumps_activities(self):
         category = ActivityCategory.objects.create(user=self.user)

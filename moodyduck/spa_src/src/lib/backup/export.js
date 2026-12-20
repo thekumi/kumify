@@ -1,4 +1,5 @@
 import { api, fetchMedia } from '@/api/client'
+import { resolveMime } from '@/lib/mediaType'
 import { b64decode } from '@/keystore/util'
 import { ZipWriter } from '@/lib/zip'
 import { deriveBackupKey, newKdfParams, seal } from './crypto'
@@ -20,7 +21,7 @@ async function decryptAttachment(att, dataKey) {
   const body = await res.arrayBuffer()
   const ep = att.encrypted_payload
   if (!(ep?.v >= 1 && ep.iv)) {
-    return { bytes: new Uint8Array(body), mime: guessMime(att.name), name: att.name, private: false }
+    return { bytes: new Uint8Array(body), mime: resolveMime(guessMime(att.name), body), name: att.name, private: false }
   }
   let meta = { mime: ep.mime ?? 'application/octet-stream', private: false }
   if (ep.v === 2) {
@@ -30,7 +31,7 @@ async function decryptAttachment(att, dataKey) {
     meta = JSON.parse(new TextDecoder().decode(metaBytes))
   }
   const bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b64decode(ep.iv)) }, dataKey, body)
-  return { bytes: new Uint8Array(bytes), mime: meta.mime, name: meta.name ?? att.name, private: !!meta.private }
+  return { bytes: new Uint8Array(bytes), mime: resolveMime(meta.mime, bytes), name: meta.name ?? att.name, private: !!meta.private }
 }
 
 // Builds a password-encrypted backup of everything the account syncs, plus

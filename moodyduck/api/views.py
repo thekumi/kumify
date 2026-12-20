@@ -1205,48 +1205,68 @@ class UserMediaView(APIView):
         return response
 
 
+def _update_media(request, media, field_name):
+    """Replace an attachment's file and payload, or only its payload.
+
+    With a file, the stored file is replaced by its client-encrypted version
+    (staging). Without one, only the payload changes, for example to correct
+    the metadata of an already encrypted file. That is allowed only when the
+    attachment is encrypted and the file's IV stays the same, so the stored
+    file can still be decrypted with the new payload.
+    """
+    new_file = request.FILES.get("file")
+    ep_raw = request.data.get("encrypted_payload")
+    if not ep_raw:
+        return Response({"detail": "encrypted_payload required."}, status=400)
+    try:
+        ep = json.loads(ep_raw) if isinstance(ep_raw, str) else ep_raw
+    except ValueError:
+        return Response({"detail": "encrypted_payload is not valid JSON."}, status=400)
+    if not isinstance(ep, dict):
+        return Response({"detail": "encrypted_payload must be an object."}, status=400)
+
+    if new_file:
+        field = getattr(media, field_name)
+        path = f"usermedia/{request.user.id}/{uuid.uuid4()}/{new_file.name}"
+        field.delete(save=False)
+        field.save(path, new_file, save=False)
+        media.encrypted_payload = ep
+        media.save(update_fields=[field_name, "encrypted_payload"])
+        return Response({"id": media.pk})
+
+    old = media.encrypted_payload
+    if not isinstance(old, dict) or not old.get("iv"):
+        return Response(
+            {"detail": "file required: this attachment is not encrypted yet."},
+            status=400,
+        )
+    if ep.get("iv") != old["iv"]:
+        return Response(
+            {"detail": "iv must not change without a new file."}, status=400
+        )
+    media.encrypted_payload = ep
+    media.save(update_fields=["encrypted_payload"])
+    return Response({"id": media.pk})
+
+
 class StatusMediaEncryptView(APIView):
-    """Replace a StatusMedia file with its client-encrypted version."""
+    """Update a StatusMedia file and payload, or its payload only."""
 
     parser_classes = [MultiPartParser, FormParser]
 
     def patch(self, request, pk):
         media = get_object_or_404(StatusMedia, pk=pk, status__user=request.user)
-        new_file = request.FILES.get("file")
-        ep_raw = request.data.get("encrypted_payload")
-        if not new_file or not ep_raw:
-            return Response(
-                {"detail": "file and encrypted_payload required."}, status=400
-            )
-        ep = json.loads(ep_raw) if isinstance(ep_raw, str) else ep_raw
-        path = f"usermedia/{request.user.id}/{uuid.uuid4()}/{new_file.name}"
-        media.file.delete(save=False)
-        media.file.save(path, new_file, save=False)
-        media.encrypted_payload = ep
-        media.save(update_fields=["file", "encrypted_payload"])
-        return Response({"id": media.pk})
+        return _update_media(request, media, "file")
 
 
 class DreamMediaEncryptView(APIView):
-    """Replace a DreamMedia file with its client-encrypted version."""
+    """Update a DreamMedia file and payload, or its payload only."""
 
     parser_classes = [MultiPartParser, FormParser]
 
     def patch(self, request, pk):
         media = get_object_or_404(DreamMedia, pk=pk, dream__user=request.user)
-        new_file = request.FILES.get("file")
-        ep_raw = request.data.get("encrypted_payload")
-        if not new_file or not ep_raw:
-            return Response(
-                {"detail": "file and encrypted_payload required."}, status=400
-            )
-        ep = json.loads(ep_raw) if isinstance(ep_raw, str) else ep_raw
-        path = f"usermedia/{request.user.id}/{uuid.uuid4()}/{new_file.name}"
-        media.media.delete(save=False)
-        media.media.save(path, new_file, save=False)
-        media.encrypted_payload = ep
-        media.save(update_fields=["media", "encrypted_payload"])
-        return Response({"id": media.pk})
+        return _update_media(request, media, "media")
 
 
 class MeView(APIView):

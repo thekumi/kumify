@@ -2,6 +2,7 @@
 
 import { b64decode } from '@/keystore/util'
 import { fetchMedia } from '@/api/client'
+import { resolveMime } from '@/lib/mediaType'
 
 const EXT_MIME = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
@@ -48,7 +49,10 @@ export async function attachmentBlob(dataKey, att) {
     const bytes = ep?.v >= 1 && ep.iv
       ? await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b64decode(ep.iv)) }, dataKey, body)
       : body
-    return new Blob([bytes], { type: meta.mime })
+    // Legacy attachments may carry a generic type; the bytes know better (MD-49)
+    const mime = resolveMime(meta.mime, bytes)
+    if (mime !== meta.mime) metaCache.set(att.id, { ...meta, mime })
+    return new Blob([bytes], { type: mime })
   })()
   blobCache.set(att.id, promise)
   try {

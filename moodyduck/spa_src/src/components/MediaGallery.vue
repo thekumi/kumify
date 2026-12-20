@@ -45,6 +45,7 @@
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { b64decode } from '@/keystore/util'
 import { fetchMedia, mediaObjectUrl } from '@/api/client'
+import { repairAttachmentType, resolveMime } from '@/lib/mediaType'
 import ImageViewer from '@/components/ImageViewer.vue'
 
 const props = defineProps({
@@ -53,6 +54,8 @@ const props = defineProps({
   canDelete: { type: Boolean, default: false },
   // When false, items with private: true in their decrypted metadata are hidden.
   showPrivate: { type: Boolean, default: true },
+  // 'status' or 'dream'; lets attachments with a generic stored type be repaired.
+  ownerType: { type: String, default: null },
 })
 const emit = defineEmits(['delete'])
 
@@ -102,10 +105,12 @@ async function loadItem(item) {
         props.dataKey,
         encrypted,
       )
-      const blob = new Blob([decrypted], { type: meta.mime })
+      const mime = resolveMime(meta.mime, decrypted)
+      repairAttachmentType(props.ownerType, item, mime, props.dataKey)
+      const blob = new Blob([decrypted], { type: mime })
       const blobUrl = URL.createObjectURL(blob)
       blobsToRevoke.push(blobUrl)
-      loaded.value = { ...loaded.value, [item.id]: { blobUrl, mime: meta.mime, private: meta.private, name: meta.name ?? item.name } }
+      loaded.value = { ...loaded.value, [item.id]: { blobUrl, mime, private: meta.private, name: meta.name ?? item.name } }
     } else if (item.url) {
       const mime = guessMime(item.name)
       const blobUrl = await mediaObjectUrl(item.url, mime)

@@ -97,6 +97,7 @@ import { useSyncStore } from '@/stores/sync'
 import { dbGetAll } from '@/lib/db'
 import { b64decode } from '@/keystore/util'
 import { fetchMedia } from '@/api/client'
+import { needsTypeRepair, repairAttachmentType, resolveMime } from '@/lib/mediaType'
 
 const ks = useKeystoreStore()
 const syncStore = useSyncStore()
@@ -229,13 +230,20 @@ watch(memories, async (entries) => {
         if (meta.private) continue
         mime = meta.mime
       }
-      if (!mime.startsWith('image/')) continue
+      // Legacy attachments with a generic type may still be images (MD-49)
+      if (!mime.startsWith('image/') && !needsTypeRepair(ep)) continue
       const res = await fetchMedia(att.url)
       const encrypted = await res.arrayBuffer()
       const decrypted = await crypto.subtle.decrypt(
         { name: 'AES-GCM', iv: new Uint8Array(b64decode(ep.iv)) },
         ks.dataKey, encrypted,
       )
+      mime = resolveMime(mime, decrypted)
+      repairAttachmentType(entry.type, att, mime, ks.dataKey)
+      if (!mime.startsWith('image/')) {
+        thumbCache.value = { ...thumbCache.value, [att.id]: null }
+        continue
+      }
       const blobUrl = URL.createObjectURL(new Blob([decrypted], { type: mime }))
       blobsToRevoke.push(blobUrl)
       thumbCache.value = { ...thumbCache.value, [att.id]: blobUrl }

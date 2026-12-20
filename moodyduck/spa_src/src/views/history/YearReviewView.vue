@@ -240,6 +240,7 @@ import { useSyncStore } from '@/stores/sync'
 import { dbGetAll } from '@/lib/db'
 import { decryptActivities } from '@/lib/privacy'
 import { attachmentMeta, attachmentBlob } from '@/lib/attachments'
+import { needsTypeRepair, repairAttachmentType } from '@/lib/mediaType'
 import { getThemes } from '@/api/dreams'
 import { availableYears, yearSummary, monthSummary, pickPhotos } from '@/history/yearReview'
 import { moodLift, habitStats, dreamStats, thenVsNow } from '@/history/insights'
@@ -410,7 +411,13 @@ async function buildPhotoPool(s) {
   const usable = []
   for (const c of s.photoCandidates) {
     try {
-      const meta = await attachmentMeta(ks.dataKey, c.attachment)
+      let meta = await attachmentMeta(ks.dataKey, c.attachment)
+      if (needsTypeRepair(c.attachment.encrypted_payload)) {
+        // Legacy attachment with a generic type: download it to learn (MD-49)
+        await attachmentBlob(ks.dataKey, c.attachment)
+        meta = await attachmentMeta(ks.dataKey, c.attachment)
+        repairAttachmentType(c.kind, c.attachment, meta.mime, ks.dataKey)
+      }
       if (meta.private || !meta.mime?.startsWith('image/') || UNDRAWABLE.has(meta.mime)) continue
       usable.push(c)
     } catch (e) {

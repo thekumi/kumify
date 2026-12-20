@@ -144,7 +144,7 @@
                 <p class="text-sm font-semibold text-stone-500 mb-3">Attachments</p>
                 <!-- Existing attachments (edit mode) -->
                 <div v-if="existingAttachments.length" class="mb-3">
-                    <MediaGallery :attachments="existingAttachments" :dataKey="ks.dataKey" :canDelete="true" :showPrivate="true" @delete="removeExistingAttachment" />
+                    <MediaGallery ownerType="status" :attachments="existingAttachments" :dataKey="ks.dataKey" :canDelete="true" :showPrivate="true" @delete="removeExistingAttachment" />
                 </div>
                 <!-- Pending new files -->
                 <div v-if="pendingFiles.length" class="space-y-2 mb-3">

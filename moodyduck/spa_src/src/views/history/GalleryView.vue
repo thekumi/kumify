@@ -128,6 +128,7 @@ import { useSyncStore } from '@/stores/sync'
 import { dbGetAll } from '@/lib/db'
 import { b64decode } from '@/keystore/util'
 import { fetchMedia, mediaObjectUrl } from '@/api/client'
+import { repairAttachmentType, resolveMime } from '@/lib/mediaType'
 
 const ks = useKeystoreStore()
 const syncStore = useSyncStore()
@@ -195,9 +196,11 @@ async function loadItem(item) {
         ks.dataKey,
         encrypted,
       )
-      const blob = new Blob([decrypted], { type: meta.mime })
+      const mime = resolveMime(meta.mime, decrypted)
+      repairAttachmentType(item.sourceType, att, mime, ks.dataKey)
+      const blob = new Blob([decrypted], { type: mime })
       const blobUrl = URL.createObjectURL(blob)
-      const entry = { blobUrl, mime: meta.mime, private: meta.private, name: meta.name ?? att.name }
+      const entry = { blobUrl, mime, private: meta.private, name: meta.name ?? att.name }
       _mediaCache.set(att.id, entry)
       loaded.value = { ...loaded.value, [att.id]: entry }
     } else if (att.url) {

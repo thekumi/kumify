@@ -1,5 +1,6 @@
 import { apiFetch, b64encode } from './util.js'
 import { fetchMedia } from '../api/client.js'
+import { resolveMime, v2Payload } from '../lib/mediaType.js'
 import { encryptPayload, decryptPayload } from './fields.js'
 
 const MODEL_FIELDS = {
@@ -24,10 +25,12 @@ async function encryptMediaItem(dataKey, url, endpoint) {
   const fileRes = await fetchMedia(url)
   if (!fileRes.ok) return false
   const bytes = await fileRes.arrayBuffer()
-  const mime = fileRes.headers.get('content-type') || 'application/octet-stream'
+  // Uploads are stored without an extension, so the server can only say
+  // application/octet-stream; the bytes tell the real type (MD-49).
+  const mime = resolveMime(fileRes.headers.get('content-type'), bytes)
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, dataKey, bytes)
-  const ep = { v: 1, iv: b64encode(iv), mime }
+  const ep = await v2Payload(dataKey, b64encode(iv), { mime, private: false })
   const fname = url.split('/').pop() || 'file'
   const form = new FormData()
   form.append('file', new Blob([ct], { type: 'application/octet-stream' }), fname)

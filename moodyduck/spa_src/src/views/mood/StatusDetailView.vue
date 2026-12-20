@@ -64,7 +64,7 @@
             <div v-if="status.attachments?.length"
                  class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
                 <p class="text-xs font-semibold text-stone-400 uppercase tracking-wider mb-3">Attachments</p>
-                <MediaGallery :attachments="status.attachments" :dataKey="ks.dataKey" :showPrivate="showPrivate" />
+                <MediaGallery ownerType="status" :attachments="status.attachments" :dataKey="ks.dataKey" :showPrivate="showPrivate" />
             </div>
             <button type="button"
                     @click="remove"
