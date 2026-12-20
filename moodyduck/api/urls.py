@@ -14,9 +14,11 @@ from .views import (
     DreamViewSet,
     EmergencyAccessLogViewSet,
     ErrorLogViewSet,
+    GPSYearPointsView,
     HabitViewSet,
     HealthLogViewSet,
     HealthParameterViewSet,
+    LetterViewSet,
     MedicationViewSet,
     MeView,
     MoodViewSet,
@@ -48,6 +50,7 @@ router.register(
     "activity-categories", ActivityCategoryViewSet, basename="activity-category"
 )
 router.register("properties", CustomPropertyViewSet, basename="property")
+router.register("letters", LetterViewSet, basename="letter")
 router.register("moods", MoodViewSet, basename="mood")
 router.register("activities", ActivityViewSet, basename="activity")
 router.register("friends", PersonViewSet, basename="friend")
@@ -95,6 +98,7 @@ urlpatterns = [
     path("stats/dashboard/", DashboardStatsView.as_view(), name="stats-dashboard"),
     path("sync/deletions/", SyncDeletionsView.as_view(), name="sync-deletions"),
     path("sync/manifest/", SyncManifestView.as_view(), name="sync-manifest"),
+    path("gps/points/", GPSYearPointsView.as_view(), name="gps-year-points"),
     path("auth/token/", TokenLoginView.as_view(), name="api_token_auth"),
     path("auth/register/", RegisterView.as_view(), name="api_register"),
     path("auth/server-info/", ServerInfoView.as_view(), name="api_server_info"),

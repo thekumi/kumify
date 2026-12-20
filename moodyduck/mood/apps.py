@@ -18,6 +18,7 @@ class MoodConfig(AppConfig):
             Activity,
             ActivityCategory,
             CustomProperty,
+            Letter,
             Mood,
             Status,
             StatusActivity,
@@ -42,6 +43,7 @@ class MoodConfig(AppConfig):
         pre_delete.connect(_log("activities"), sender=Activity, weak=False)
         pre_delete.connect(_log("statuses"), sender=Status, weak=False)
         pre_delete.connect(_log("properties"), sender=CustomProperty, weak=False)
+        pre_delete.connect(_log("letters"), sender=Letter, weak=False)
 
         # Statuses embed their attachments and activities, so a change to
         # either must bump the status or other devices never see it.

@@ -74,6 +74,25 @@
                     </button>
                 </div>
             </div>
+            <!-- Year in review reminder -->
+            <div class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-sm font-semibold text-stone-800">Year in review</p>
+                        <p class="text-xs text-stone-400 mt-0.5">One notification in early December when your review is ready</p>
+                    </div>
+                    <button type="button"
+                            role="switch"
+                            :aria-checked="form.year_review_reminder"
+                            aria-label="Year in review reminder"
+                            @click="form.year_review_reminder = !form.year_review_reminder; save()"
+                            class="relative w-11 h-6 rounded-full transition-colors shrink-0"
+                            :class="form.year_review_reminder ? 'bg-clay-600' : 'bg-stone-200'">
+                        <span class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform"
+                              :class="form.year_review_reminder ? 'translate-x-5' : 'translate-x-0'"></span>
+                    </button>
+                </div>
+            </div>
             <!-- Subscription status -->
             <div class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4 space-y-3">
                 <p class="text-xs font-semibold text-stone-400 uppercase tracking-wider">This device</p>
@@ -159,7 +178,7 @@ import { syncAndroidContacts, CONTACTS_ENABLED_KEY } from '@/androidContacts'
 const ks = useKeystoreStore()
 const isAndroid = !!window.Android
 
-const form = ref({ daily_reminder: false, daily_reminder_times: ['20:00'], habits_reminder: false })
+const form = ref({ daily_reminder: false, daily_reminder_times: ['20:00'], habits_reminder: false, year_review_reminder: true })
 const contactsEnabled = ref(localStorage.getItem(CONTACTS_ENABLED_KEY) === '1')
 const permissionState = ref(typeof Notification !== 'undefined' ? Notification.permission : 'default')
 const needsAlarmPermission = ref(false)

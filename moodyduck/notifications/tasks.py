@@ -121,3 +121,53 @@ def send_scheduled_notifications():
         if fired:
             ns.daily_reminder_sent = {today_str: list(sent_today)}
             ns.save(update_fields=["daily_reminder_sent"])
+
+
+# The reminder goes out on the first run in this window, so a missed day
+# (worker down on Dec 1) still gets it once.
+YEAR_REVIEW_WINDOW = (12, 1, 7)  # month, first day, last day
+
+
+@shared_task
+def send_year_review_reminders():
+    """Tell users once each December that their year in review is ready.
+
+    Only users who logged at least one entry this year and have a push
+    subscription are notified. The server never sees what is in the review:
+    the client builds it from decrypted data when the link is opened.
+    """
+    from django.contrib.auth import get_user_model  # noqa: PLC0415
+    from django.db.models import Q  # noqa: PLC0415
+
+    now = timezone.localtime()
+    month, first, last = YEAR_REVIEW_WINDOW
+    if now.month != month or not (first <= now.day <= last):
+        return 0
+
+    year = now.year
+    users = (
+        get_user_model()
+        .objects.filter(
+            Q(push_subscriptions__isnull=False) | Q(up_subscriptions__isnull=False)
+        )
+        .filter(status__timestamp__year=year)
+        .distinct()
+    )
+    sent = 0
+    for user in users:
+        ns, _ = NotificationSettings.objects.get_or_create(user=user)
+        if not ns.year_review_reminder or ns.year_review_sent_year == year:
+            continue
+        send_push_to_user(
+            user,
+            {
+                "kind": "year_review",
+                "title": "MoodyDuck",
+                "body": f"Your {year} in review is ready. Take a look back!",
+                "url": f"/journal/history/year/{year}/story",
+            },
+        )
+        ns.year_review_sent_year = year
+        ns.save(update_fields=["year_review_sent_year"])
+        sent += 1
+    return sent

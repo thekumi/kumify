@@ -27,6 +27,7 @@ const RESOURCES = [
   { store: 'properties',         path: '/properties/'                     },
   { store: 'calendar_events',    path: '/planner/events/'                 },
   { store: 'tasks',              path: '/planner/tasks/'                  },
+  { store: 'letters',            path: '/letters/'                        },
 ]
 
 // Every cursor is rewound by this much before use. Upserts are idempotent, so

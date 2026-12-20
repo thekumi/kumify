@@ -289,6 +289,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "moodyduck.notifications.tasks.send_scheduled_notifications",
         "schedule": crontab(minute="*/15"),
     },
+    "send-year-review-reminders": {
+        "task": "moodyduck.notifications.tasks.send_year_review_reminders",
+        "schedule": crontab(hour="10", minute="0"),
+    },
     "prune-deletion-log": {
         "task": "moodyduck.common.tasks.prune_deletion_log",
         "schedule": crontab(hour="3", minute="0"),

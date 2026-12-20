@@ -40,6 +40,9 @@ const routes = [
   { path: '/journal/history/stats',    component: () => import('@/views/history/StatsView.vue') },
   { path: '/journal/history/gallery',  component: () => import('@/views/history/GalleryView.vue') },
   { path: '/journal/history/memories', component: () => import('@/views/history/MemoriesView.vue') },
+  { path: '/journal/history/year/:year?', component: () => import('@/views/history/YearReviewView.vue') },
+  { path: '/journal/history/month/:year/:month', component: () => import('@/views/history/YearReviewView.vue') },
+  { path: '/journal/history/year/:year/story', component: () => import('@/views/history/YearStoryView.vue') },
 
   { path: '/health',                     component: () => import('@/views/health/HealthView.vue') },
   { path: '/health/stats',               component: () => import('@/views/health/HealthStatsView.vue') },

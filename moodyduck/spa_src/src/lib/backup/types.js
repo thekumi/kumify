@@ -36,6 +36,7 @@ export const TYPES = [
   },
   { type: 'moods', path: '/moods/' },
   { type: 'properties', path: '/properties/' },
+  { type: 'letters', path: '/letters/' },
   {
     type: 'habits',
     path: '/habits/',
@@ -146,6 +147,7 @@ export const TYPE_LABELS = {
   activities: 'Activities',
   moods: 'Moods',
   properties: 'Custom properties',
+  letters: 'Letters to yourself',
   habits: 'Habits',
   health_parameters: 'Health parameters',
   health_logs: 'Health logs',

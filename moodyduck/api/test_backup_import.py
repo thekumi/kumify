@@ -72,6 +72,8 @@ class BackupImportShapeTests(APITestCase):
         self.assertEqual(new_act["category"], new_cat["id"])
         self.roundtrip("/api/moods/")
         self.roundtrip("/api/properties/")
+        self.post("/api/letters/", {"encrypted_payload": PAYLOAD})
+        self.roundtrip("/api/letters/")
         self.roundtrip("/api/habits/")
         new_status = self.roundtrip(
             "/api/statuses/",

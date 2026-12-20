@@ -3,7 +3,7 @@ import { ref } from 'vue'
 export const dbVersionError = ref(false)
 
 const DB_NAME = 'moodyduck-data'
-const DB_VERSION = 4
+const DB_VERSION = 5
 
 const STORES = [
   'statuses',
@@ -21,6 +21,7 @@ const STORES = [
   'properties',
   'calendar_events',
   'tasks',
+  'letters',
   'sync_meta',
 ]
 

@@ -56,6 +56,20 @@ registerRoute(
 
 // Wake-up push — the SW decides what to show based on local state.
 self.addEventListener('push', event => {
+  // Pushes that carry their own message (e.g. the yearly review) are shown
+  // as sent; everything else is a wake-up and the SW writes the text.
+  let data = null
+  try { data = event.data?.json() ?? null } catch {}
+  if (data?.kind === 'year_review') {
+    event.waitUntil(self.registration.showNotification(data.title || 'MoodyDuck', {
+      body: data.body,
+      icon: '/static/spa/icons/icon.svg',
+      badge: '/static/spa/icons/icon.svg',
+      tag: 'moodyduck-year-review',
+      data: { url: data.url || '/' },
+    }))
+    return
+  }
   event.waitUntil(
     (async () => {
       // Check the API cache for habits and recent mood logs to build a

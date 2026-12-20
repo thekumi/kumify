@@ -50,6 +50,7 @@ from moodyduck.mood.models import (
     Activity,
     ActivityCategory,
     CustomProperty,
+    Letter,
     Mood,
     Status,
     StatusActivity,
@@ -84,6 +85,7 @@ from .serializers import (
     HealthLogSerializer,
     HealthLogWriteSerializer,
     HealthParameterSerializer,
+    LetterSerializer,
     MedicationSerializer,
     MoodSerializer,
     NotificationSettingsSerializer,
@@ -144,9 +146,66 @@ def _sync_manifest_querysets(user):
         "vaccinations": Vaccination.objects.filter(user=user),
         "people": Person.objects.filter(user=user),
         "properties": CustomProperty.objects.filter(user=user),
+        "letters": Letter.objects.filter(user=user),
         "calendar_events": CalendarEvent.objects.filter(calendar__user=user),
         "tasks": Task.objects.filter(task_list__user=user),
     }
+
+
+GPS_YEAR_MIN_GAP = 300  # seconds between returned points
+GPS_YEAR_MAX_POINTS = 20000
+GPS_YEAR_MAX_ACCURACY = 100  # metres; noisier fixes are dropped
+
+
+class GPSYearPointsView(APIView):
+    """A thinned-out list of the user's GPS points for one year.
+
+    Points stay encrypted (the client decrypts them for the year in review);
+    the server only thins them by their plaintext timestamps, keeping at most
+    one point per few minutes and no more than GPS_YEAR_MAX_POINTS overall.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        try:
+            year = int(request.query_params.get("year", ""))
+        except ValueError:
+            return Response({"detail": "year is required"}, status=400)
+
+        qs = (
+            GPSPoint.objects.filter(track__user=request.user, timestamp__year=year)
+            .filter(Q(accuracy__isnull=True) | Q(accuracy__lte=GPS_YEAR_MAX_ACCURACY))
+            .order_by("timestamp")
+        )
+        stamps = list(qs.values_list("pk", "timestamp"))
+        gap = GPS_YEAR_MIN_GAP
+        if stamps:
+            span = (stamps[-1][1] - stamps[0][1]).total_seconds()
+            gap = max(gap, span / GPS_YEAR_MAX_POINTS)
+
+        keep = []
+        last = None
+        for pk, ts in stamps:
+            if last is None or (ts - last).total_seconds() >= gap:
+                keep.append(pk)
+                last = ts
+        keep = keep[:GPS_YEAR_MAX_POINTS]
+
+        rows = GPSPoint.objects.filter(pk__in=keep).order_by("timestamp")
+        points = [
+            {
+                "t": format_dt(p.timestamp),
+                "track": str(p.track_id),
+                "encrypted_payload": p.encrypted_payload,
+                "latitude": p.latitude,
+                "longitude": p.longitude,
+            }
+            for p in rows.only(
+                "timestamp", "track_id", "encrypted_payload", "latitude", "longitude"
+            )
+        ]
+        return Response({"year": year, "min_gap_seconds": gap, "points": points})
 
 
 class SyncManifestView(APIView):
@@ -937,6 +996,17 @@ class CustomPropertyViewSet(
 
     def get_queryset(self):
         return CustomProperty.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class LetterViewSet(IdempotentCreateMixin, SinceFilterMixin, viewsets.ModelViewSet):
+    serializer_class = LetterSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Letter.objects.filter(user=self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

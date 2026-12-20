@@ -9,6 +9,17 @@
                 <StatCard v-if="stats?.closest_mood" :label="`Avg mood (7d)`" :value="stats.closest_mood.name || '—'" :icon="stats.closest_mood.icon || 'ph ph-smiley'" :icon-color="stats.closest_mood.color" color="bg-sage-50 text-sage-700" />
                 <StatCard v-if="stats?.top_activity" :label="`Top activity (7d)`" :value="stats.top_activity.name || '—'" :sub="`${stats.top_activity.count}×`" :icon="stats.top_activity.icon || 'ph ph-star'" :icon-color="stats.top_activity.color" color="bg-violet-50 text-violet-700" />
             </div>
+            <!-- Year in review (December & January only) -->
+            <RouterLink v-if="showYearReview" :to="`/journal/history/year/${reviewYear}/story`" class="flex items-center gap-4 rounded-2xl bg-clay-600 text-white shadow-sm p-4 hover:bg-clay-700 transition-colors">
+            <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <i class="ph ph-receipt text-2xl"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+                <p class="font-semibold">Your {{ reviewYear }} in review</p>
+                <p class="text-sm text-white/75">Play your year as a story, then share it</p>
+            </div>
+            <i class="ph ph-caret-right text-white/70"></i>
+            </RouterLink>
             <!-- Apps grid -->
             <div v-if="appItems.length"
                  class="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
@@ -80,6 +91,9 @@ import { decryptActivities, isPrivateActivity, statusActivityIds } from '@/lib/p
 import { useKeystoreStore } from '@/stores/keystore'
 import { usePluginsStore } from '@/stores/plugins'
 import { useSyncStore } from '@/stores/sync'
+import { isReviewSeason, reviewYear as currentReviewYear } from '@/history/yearReview'
+
+const reviewYear = currentReviewYear()
 
 const ks = useKeystoreStore()
 const pluginsStore = usePluginsStore()
@@ -92,6 +106,8 @@ const rawMoods = ref([])
 const rawActivities = ref([])
 const rawCategories = ref([])
 const rawStatuses = ref([])
+const showYearReview = computed(() => isReviewSeason()
+  && rawStatuses.value.some(s => new Date(s.timestamp).getFullYear() === reviewYear))
 
 // Most frequent non-private activity over the last 7 days. Computed here
 // because entries keep their activity ids in the encrypted payload, so the

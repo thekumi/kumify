@@ -44,6 +44,9 @@ class NotificationSettings(models.Model):
     habits_reminder = models.BooleanField(default=False)
     # {date_str: [sent_time_strs]} — tracks which times already fired today
     daily_reminder_sent = models.JSONField(default=dict, blank=True)
+    # One push in early December when the year in review is ready
+    year_review_reminder = models.BooleanField(default=True)
+    year_review_sent_year = models.IntegerField(null=True, blank=True)
 
     class Meta:
         verbose_name_plural = "notification settings"

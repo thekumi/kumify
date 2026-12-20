@@ -138,3 +138,21 @@ class CustomProperty(models.Model):
 
     def __str__(self):
         return f"Property #{self.id}"
+
+
+class Letter(models.Model):
+    """A note the user writes to their future self, opened in a later review.
+
+    Everything, including which year it is for, lives in the encrypted
+    payload: { for_year, text, written_at }.
+    """
+
+    class Meta:
+        ordering = ["id"]
+
+    user = models.ForeignKey(get_user_model(), models.CASCADE)
+    encrypted_payload = models.JSONField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Letter #{self.id}"

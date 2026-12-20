@@ -19,6 +19,7 @@ from moodyduck.mood.models import (
     Activity,
     ActivityCategory,
     CustomProperty,
+    Letter,
     Mood,
     Status,
     StatusActivity,
@@ -224,6 +225,13 @@ class ActivitySerializer(SyncFieldsMixin, serializers.ModelSerializer):
 class CustomPropertySerializer(SyncFieldsMixin, serializers.ModelSerializer):
     class Meta:
         model = CustomProperty
+        fields = ["id", "encrypted_payload"]
+        read_only_fields = ["id"]
+
+
+class LetterSerializer(SyncFieldsMixin, serializers.ModelSerializer):
+    class Meta:
+        model = Letter
         fields = ["id", "encrypted_payload"]
         read_only_fields = ["id"]
 
@@ -630,7 +638,12 @@ class PushSubscriptionSerializer(serializers.ModelSerializer):
 class NotificationSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = NotificationSettings
-        fields = ["daily_reminder", "daily_reminder_times", "habits_reminder"]
+        fields = [
+            "daily_reminder",
+            "daily_reminder_times",
+            "habits_reminder",
+            "year_review_reminder",
+        ]
 
 
 class ErrorLogSerializer(serializers.ModelSerializer):
