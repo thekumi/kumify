@@ -203,6 +203,12 @@ MEDIA_ROOT = CONFIG_FILE.config.get(
 )
 # Uploads are served by an authenticated view. With this on, the view only
 # checks access and lets the proxy send the file via X-Accel-Redirect.
+# Optional street map for GPS tracks. Without a tile server the SPA draws the
+# route alone, so viewing a track sends no location data anywhere.
+GPS_TILE_URL = CONFIG_FILE.config.get("GPS", "TileURL", fallback="")
+GPS_TILE_ATTRIBUTION = CONFIG_FILE.config.get("GPS", "TileAttribution", fallback="")
+GPS_TILE_MAX_ZOOM = CONFIG_FILE.config.getint("GPS", "TileMaxZoom", fallback=19)
+
 MEDIA_ACCEL_REDIRECT = CONFIG_FILE.config.getboolean(
     "MOODYDUCK", "MediaAccelRedirect", fallback=False
 )

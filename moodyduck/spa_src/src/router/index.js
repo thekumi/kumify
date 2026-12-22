@@ -63,6 +63,10 @@ const routes = [
   { path: '/people/new',      component: () => import('@/views/people/PersonFormView.vue') },
   { path: '/people/:id/edit', component: () => import('@/views/people/PersonFormView.vue') },
 
+  { path: '/gps',              component: () => import('@/views/gps/GpsTracksView.vue') },
+  { path: '/gps/:id',          component: () => import('@/views/gps/GpsTrackView.vue') },
+  { path: '/gps/:id/settings', component: () => import('@/views/gps/GpsTrackSettingsView.vue') },
+
   { path: '/planner',              component: () => import('@/views/planner/CalendarView.vue') },
   { path: '/planner/events/new',   component: () => import('@/views/planner/EventFormView.vue') },
   { path: '/planner/events/:id',   component: () => import('@/views/planner/EventFormView.vue') },

@@ -122,6 +122,7 @@ const links = [
   { to: '/me/notifications',  label: 'Notifications',      icon: 'ph ph-bell',                bg: 'bg-yellow-100',  color: 'text-yellow-600' },
   { to: '/me/modules',           label: 'Navigation',         icon: 'ph ph-navigation-arrow',    bg: 'bg-teal-100',    color: 'text-teal-600' },
   { to: '/people',               label: 'People',             icon: 'ph ph-users',               bg: 'bg-violet-100',  color: 'text-violet-600' },
+  { to: '/gps',                  label: 'GPS Tracks',         icon: 'ph ph-map-trifold',         bg: 'bg-emerald-100', color: 'text-emerald-600' },
   { to: '/planner/settings',     label: 'Planner',            icon: 'ph ph-calendar-dots',       bg: 'bg-indigo-100',  color: 'text-indigo-600' },
   { to: '/me/backup',          label: 'Export & Import',    icon: 'ph ph-archive',             bg: 'bg-sky-100',     color: 'text-sky-600' },
   { to: '/me/import/daylio',   label: 'Import from Daylio', icon: 'ph ph-download-simple',     bg: 'bg-orange-100',  color: 'text-orange-600' },

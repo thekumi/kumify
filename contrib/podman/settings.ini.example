@@ -33,6 +33,14 @@ URL = redis://moodyduck-valkey:6379/0
 ;     <key data>
 ;     -----END EC PRIVATE KEY-----
 
+; Optional street map under GPS tracks. Without it, tracks are drawn as a plain
+; route and viewing them sends no location data anywhere. A tile server sees
+; which areas users look at, so prefer one you run or trust.
+; [GPS]
+; TileURL = https://tiles.example.org/{z}/{x}/{y}.png
+; TileAttribution = &copy; OpenStreetMap contributors
+; TileMaxZoom = 19
+
 ; Uncomment to enable OpenID Connect authentication
 ; [OIDC]
 ; ProviderName = OpenID Connect

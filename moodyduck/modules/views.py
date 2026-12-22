@@ -15,6 +15,14 @@ BUILTIN_NAV_ITEMS = {
         "icon": "ph ph-calendar-dots",
         "nav_path": "/planner",
     },
+    # Needs a logger app to be useful, so it stays out of the nav until a user
+    # turns it on under Me > Modules.
+    "gps": {
+        "name": "GPS",
+        "icon": "ph ph-map-trifold",
+        "nav_path": "/gps",
+        "shown_by_default": False,
+    },
 }
 
 
@@ -43,7 +51,11 @@ class ModulesListView(APIView):
             if feature and not feature.is_enabled_for(user):
                 continue
 
-            shown_by_default = feature.shown_by_default if feature else True
+            shown_by_default = (
+                feature.shown_by_default
+                if feature
+                else cfg.get("shown_by_default", True)
+            )
             visible = pref_map.get(slug, shown_by_default)
 
             result.append(
@@ -124,7 +136,11 @@ class FeatureAdminView(APIView):
                     "name": cfg.get("name", slug),
                     "icon": cfg.get("icon", ""),
                     "enabled_for": feature.enabled_for if feature else "all",
-                    "shown_by_default": feature.shown_by_default if feature else True,
+                    "shown_by_default": (
+                        feature.shown_by_default
+                        if feature
+                        else cfg.get("shown_by_default", True)
+                    ),
                 }
             )
         return Response(result)

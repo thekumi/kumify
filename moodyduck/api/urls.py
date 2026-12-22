@@ -1,6 +1,13 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from moodyduck.gpslog.api import (
+    GPSConfigView,
+    GPSTokenViewSet,
+    GPSTrackPointsView,
+    GPSTrackViewSet,
+)
+
 from .views import (
     ActivityCategoryViewSet,
     ActivityViewSet,
@@ -46,6 +53,7 @@ from .views import (
 )
 
 router = DefaultRouter()
+router.register("gps/tracks", GPSTrackViewSet, basename="gps-track")
 router.register(
     "activity-categories", ActivityCategoryViewSet, basename="activity-category"
 )
@@ -99,6 +107,24 @@ urlpatterns = [
     path("sync/deletions/", SyncDeletionsView.as_view(), name="sync-deletions"),
     path("sync/manifest/", SyncManifestView.as_view(), name="sync-manifest"),
     path("gps/points/", GPSYearPointsView.as_view(), name="gps-year-points"),
+    path("gps/config/", GPSConfigView.as_view(), name="gps-config"),
+    path(
+        "gps/tracks/<uuid:track_pk>/points/",
+        GPSTrackPointsView.as_view(),
+        name="gps-track-points",
+    ),
+    path(
+        "gps/tracks/<uuid:track_pk>/tokens/",
+        GPSTokenViewSet.as_view({"get": "list", "post": "create"}),
+        name="gps-token-list",
+    ),
+    path(
+        "gps/tracks/<uuid:track_pk>/tokens/<int:pk>/",
+        GPSTokenViewSet.as_view(
+            {"patch": "partial_update", "put": "update", "delete": "destroy"}
+        ),
+        name="gps-token-detail",
+    ),
     path("auth/token/", TokenLoginView.as_view(), name="api_token_auth"),
     path("auth/register/", RegisterView.as_view(), name="api_register"),
     path("auth/server-info/", ServerInfoView.as_view(), name="api_server_info"),

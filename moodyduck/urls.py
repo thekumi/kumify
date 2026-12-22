@@ -16,6 +16,7 @@ urlpatterns = [
     path("api/", include("moodyduck.api.urls")),
     path("", include("moodyduck.modules.urls")),
     path("sw.js", ServiceWorkerView.as_view(), name="service-worker"),
+    path("gpslog/", include("moodyduck.gpslog.urls")),
     re_path(r"^usermedia/(?P<path>.+)$", UserMediaView.as_view(), name="usermedia"),
     re_path(r"^.*$", SpaView.as_view(), name="spa"),
 ]
