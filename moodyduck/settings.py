@@ -258,7 +258,9 @@ if "OIDC" in CONFIG_FILE.config:
     OIDC_OP_TOKEN_ENDPOINT = CONFIG_FILE.config.get("OIDC", "TokenEndpoint")
     OIDC_OP_USER_ENDPOINT = CONFIG_FILE.config.get("OIDC", "UserInfoEndpoint")
 
-    OIDC_CREATE_USER = CONFIG_FILE.config.get("OIDC", "CreateUsers", fallback=False)
+    OIDC_CREATE_USER = CONFIG_FILE.config.getboolean(
+        "OIDC", "CreateUsers", fallback=False
+    )
 
 # Crispy Forms
 
